@@ -1,7 +1,7 @@
 {
-  "name": "vecs",
+  "name": "vertecs",
   "version": "0.1.0",
-  "description": "Vecs — Visual & Vertex-focused 3D TypeScript ECS Game Engine on Three.js",
+  "description": "Vertecs — Vertex + ECS 3D TypeScript Game Engine on Three.js",
   "type": "module",
   "license": "MIT",
   "main": "dist/index.js",

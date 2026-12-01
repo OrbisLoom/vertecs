@@ -1,6 +1,6 @@
-# Vecs
+# Vertecs
 
-**Vecs** (*Visual / Vertex + ECS*) is a standalone TypeScript **3D ECS + Stylized Three.js** game engine designed for deterministic headless simulation, command-driven state mutations, planetary-scale terrain streaming, and unified 3D + orthographic UI rendering.
+**Vertecs** (*Vertex + ECS*) is a standalone TypeScript **3D ECS + Stylized Three.js** game engine designed for deterministic headless simulation, command-driven state mutations, planetary-scale terrain streaming, and unified 3D + orthographic UI rendering.
 
 ## Core Modules
 

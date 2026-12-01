@@ -24,7 +24,7 @@ class TickSystem extends System {
     }
 }
 
-describe('vecs standalone core verification', () => {
+describe('vertecs standalone core verification', () => {
     it('runs ECS + FixedTimestep + CommandBus cleanly without any game package', () => {
         const w = new World();
         const e = w.createEntity('probe');
