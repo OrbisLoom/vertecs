@@ -1,7 +1,7 @@
 {
-  "name": "@optimisticat/engine",
+  "name": "vecs",
   "version": "0.1.0",
-  "description": "Standalone 3D ECS & Stylized Three.js Game Engine",
+  "description": "Vecs — Visual & Vertex-focused 3D TypeScript ECS Game Engine on Three.js",
   "type": "module",
   "license": "MIT",
   "main": "dist/index.js",
