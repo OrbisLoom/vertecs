@@ -1,26 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Vertecs Logo">
   <defs>
     <linearGradient id="vertecs-amber" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FCD34D" />
-      <stop offset="100%" stop-color="#EA9B24" />
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="100%" stop-color="#F59E0B" />
     </linearGradient>
   </defs>
   <g shape-rendering="geometricPrecision">
-    <polygon points="81.78,110.16 58.27,123.73 30.27,107.57 53.78,93.99" fill="#3FA391" stroke="#3FA391" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="89.44,96.89 89.44,69.74 61.44,53.58 61.44,80.72" fill="#226E62" stroke="#226E62" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="108.98,35.89 38.72,76.45 10.72,60.29 80.98,19.73" fill="#66D6C0" stroke="#66D6C0" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="38.72,157.59 38.72,76.45 10.72,60.29 10.72,141.42" fill="#44B3A0" stroke="#44B3A0" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="108.98,108.17 108.98,35.89 38.72,76.45 38.72,157.59 101.32,121.44 81.78,110.16 58.27,123.73 58.27,87.74 89.44,69.74 89.44,96.89" fill="#2F8F80" stroke="#2F8F80" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="166.56,96.89 166.56,69.74 194.56,53.58 194.56,80.72" fill="#0C3156" stroke="#0C3156" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="174.22,110.16 197.73,123.73 225.73,107.57 202.22,93.99" fill="#2269A3" stroke="#2269A3" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="217.28,157.59 217.28,76.45 245.28,60.29 245.28,141.42" fill="#103D69" stroke="#103D69" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="147.02,35.89 217.28,76.45 245.28,60.29 175.02,19.73" fill="#2C7AB8" stroke="#2C7AB8" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="154.68,121.44 217.28,157.59 217.28,76.45 147.02,35.89 147.02,108.17 166.56,96.89 166.56,69.74 197.73,87.74 197.73,123.73 174.22,110.16" fill="#1C5B92" stroke="#1C5B92" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="120.34,176.95 96.83,190.53 96.83,222.86 120.34,209.28" fill="#1B78B5" stroke="#1B78B5" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="135.66,176.95 159.17,190.53 159.17,222.86 135.66,209.28" fill="#288ECF" stroke="#288ECF" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="198.26,190.53 128,231.09 128,263.42 198.26,222.86" fill="#2491D5" stroke="#2491D5" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="57.74,190.53 128,231.09 128,263.42 57.74,222.86" fill="#3EAEE9" stroke="#3EAEE9" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="135.66,154.38 198.26,190.53 128,231.09 57.74,190.53 120.34,154.38 120.34,176.95 96.83,190.53 128,208.52 159.17,190.53 135.66,176.95" fill="#5AC6F7" stroke="#5AC6F7" stroke-width="0.45" stroke-linejoin="round" />
-    <circle cx="128" cy="128" r="13.72" fill="url(#vertecs-amber)" />
+    <polygon points="81.78,110.16 58.27,123.73 30.27,107.57 53.78,93.99" fill="#34D399" stroke="#34D399" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="89.44,96.89 89.44,69.74 61.44,53.58 61.44,80.72" fill="#0D9488" stroke="#0D9488" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="108.98,35.89 38.72,76.45 10.72,60.29 80.98,19.73" fill="#7CEAD4" stroke="#7CEAD4" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="38.72,157.59 38.72,76.45 10.72,60.29 10.72,141.42" fill="#2DD4BF" stroke="#2DD4BF" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="108.98,108.17 108.98,35.89 38.72,76.45 38.72,157.59 101.32,121.44 81.78,110.16 58.27,123.73 58.27,87.74 89.44,69.74 89.44,96.89" fill="#14B8A6" stroke="#14B8A6" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="166.56,96.89 166.56,69.74 194.56,53.58 194.56,80.72" fill="#1D4ED8" stroke="#1D4ED8" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="174.22,110.16 197.73,123.73 225.73,107.57 202.22,93.99" fill="#4F94F8" stroke="#4F94F8" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="217.28,157.59 217.28,76.45 245.28,60.29 245.28,141.42" fill="#2563EB" stroke="#2563EB" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="147.02,35.89 217.28,76.45 245.28,60.29 175.02,19.73" fill="#60A5FA" stroke="#60A5FA" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="154.68,121.44 217.28,157.59 217.28,76.45 147.02,35.89 147.02,108.17 166.56,96.89 166.56,69.74 197.73,87.74 197.73,123.73 174.22,110.16" fill="#3B82F6" stroke="#3B82F6" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="120.34,176.95 96.83,190.53 96.83,222.86 120.34,209.28" fill="#0284C7" stroke="#0284C7" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="135.66,176.95 159.17,190.53 159.17,222.86 135.66,209.28" fill="#1D9BF0" stroke="#1D9BF0" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="198.26,190.53 128,231.09 128,263.42 198.26,222.86" fill="#0EA5E9" stroke="#0EA5E9" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="57.74,190.53 128,231.09 128,263.42 57.74,222.86" fill="#38BDF8" stroke="#38BDF8" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="135.66,154.38 198.26,190.53 128,231.09 57.74,190.53 120.34,154.38 120.34,176.95 96.83,190.53 128,208.52 159.17,190.53 135.66,176.95" fill="#7DD3FC" stroke="#7DD3FC" stroke-width="0.45" stroke-linejoin="round" />
+    <line x1="128" y1="128" x2="128" y2="187.78" stroke="#FFFFFF" stroke-width="12.81" stroke-linecap="round" />
+    <line x1="128" y1="128" x2="76.23" y2="98.11" stroke="#FFFFFF" stroke-width="12.81" stroke-linecap="round" />
+    <line x1="128" y1="128" x2="179.77" y2="98.11" stroke="#FFFFFF" stroke-width="12.81" stroke-linecap="round" />
+    <circle cx="128" cy="128" r="20.74" fill="#FFFFFF" />
+    <circle cx="128" cy="128" r="13.42" fill="url(#vertecs-amber)" />
   </g>
 </svg>
