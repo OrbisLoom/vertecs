@@ -1,19 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 240" width="920" height="240" role="img" aria-label="Vertecs — 3D ECS &amp; Stylized Three.js Game Engine">
   <defs>
-    <linearGradient id="card-dark" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#13203B" />
-      <stop offset="55%" stop-color="#192A4C" />
-      <stop offset="100%" stop-color="#152442" />
-    </linearGradient>
-    <radialGradient id="glow-dark-logo" cx="16%" cy="50%" r="28%">
-      <stop offset="0%" stop-color="#5EEAD4" stop-opacity="0.28" />
-      <stop offset="55%" stop-color="#38BDF8" stop-opacity="0.12" />
-      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
-    </radialGradient>
-    <radialGradient id="glow-dark-2" cx="84%" cy="22%" r="36%">
-      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.22" />
-      <stop offset="100%" stop-color="#60A5FA" stop-opacity="0" />
-    </radialGradient>
     <linearGradient id="vertecs-amber" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#FEF08A" />
       <stop offset="100%" stop-color="#F59E0B" />
@@ -24,30 +10,28 @@
     </linearGradient>
   </defs>
 
-  <rect x="2" y="2" width="916" height="236" rx="22" fill="url(#card-dark)" stroke="#2E4A7A" stroke-width="1.5" />
-  <rect x="2" y="2" width="916" height="236" rx="22" fill="url(#glow-dark-logo)" />
-  <rect x="2" y="2" width="916" height="236" rx="22" fill="url(#glow-dark-2)" />
+  <rect x="2" y="2" width="916" height="236" rx="22" fill="#16223A" stroke="#2D436D" stroke-width="1.5" />
 
   <g shape-rendering="geometricPrecision">
     <polygon points="114.93,108.01 99.13,117.13 80.31,106.27 96.11,97.14" fill="#5EEAD4" stroke="#5EEAD4" stroke-width="0.45" stroke-linejoin="round" />
     <polygon points="120.08,99.09 120.08,80.84 101.26,69.98 101.26,88.22" fill="#149E8E" stroke="#149E8E" stroke-width="0.45" stroke-linejoin="round" />
     <polygon points="133.22,58.09 85.99,85.35 67.17,74.49 114.4,47.23" fill="#99F6E4" stroke="#99F6E4" stroke-width="0.45" stroke-linejoin="round" />
     <polygon points="85.99,139.88 85.99,85.35 67.17,74.49 67.17,129.02" fill="#4AE3CB" stroke="#4AE3CB" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="133.22,106.67 133.22,58.09 85.99,85.35 85.99,139.88 128.07,115.59 114.93,108.01 99.13,117.13 99.13,92.94 120.08,80.84 120.08,99.09" fill="#20C4AE" stroke="#20C4AE" stroke-width="0.45" stroke-linejoin="round" />
     <polygon points="171.92,99.09 171.92,80.84 190.74,69.98 190.74,88.22" fill="#2459C7" stroke="#2459C7" stroke-width="0.45" stroke-linejoin="round" />
     <polygon points="177.07,108.01 192.87,117.13 211.69,106.27 195.89,97.14" fill="#60A5FA" stroke="#60A5FA" stroke-width="0.45" stroke-linejoin="round" />
     <polygon points="206.01,139.88 206.01,85.35 224.83,74.49 224.83,129.02" fill="#3272E8" stroke="#3272E8" stroke-width="0.45" stroke-linejoin="round" />
     <polygon points="158.78,58.09 206.01,85.35 224.83,74.49 177.6,47.23" fill="#7CC0FF" stroke="#7CC0FF" stroke-width="0.45" stroke-linejoin="round" />
-    <polygon points="163.93,115.59 206.01,139.88 206.01,85.35 158.78,58.09 158.78,106.67 171.92,99.09 171.92,80.84 192.87,92.94 192.87,117.13 177.07,108.01" fill="#4E94FA" stroke="#4E94FA" stroke-width="0.45" stroke-linejoin="round" />
     <polygon points="140.85,152.9 125.05,162.03 125.05,183.75 140.85,174.63" fill="#0B88CA" stroke="#0B88CA" stroke-width="0.45" stroke-linejoin="round" />
     <polygon points="151.15,152.9 166.95,162.03 166.95,183.75 151.15,174.63" fill="#2EAEEB" stroke="#2EAEEB" stroke-width="0.45" stroke-linejoin="round" />
     <polygon points="193.22,162.03 146,189.29 146,211.02 193.22,183.75" fill="#1DA7EE" stroke="#1DA7EE" stroke-width="0.45" stroke-linejoin="round" />
     <polygon points="98.78,162.03 146,189.29 146,211.02 98.78,183.75" fill="#4CC9FF" stroke="#4CC9FF" stroke-width="0.45" stroke-linejoin="round" />
+    <line x1="146" y1="120" x2="146" y2="175.76" stroke="#F8FAFC" stroke-width="10.66" stroke-linecap="butt" />
+    <line x1="146" y1="120" x2="97.71" y2="92.12" stroke="#F8FAFC" stroke-width="10.66" stroke-linecap="butt" />
+    <line x1="146" y1="120" x2="194.29" y2="92.12" stroke="#F8FAFC" stroke-width="10.66" stroke-linecap="butt" />
+    <polygon points="133.22,106.67 133.22,58.09 85.99,85.35 85.99,139.88 128.07,115.59 114.93,108.01 99.13,117.13 99.13,92.94 120.08,80.84 120.08,99.09" fill="#20C4AE" stroke="#20C4AE" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="163.93,115.59 206.01,139.88 206.01,85.35 158.78,58.09 158.78,106.67 171.92,99.09 171.92,80.84 192.87,92.94 192.87,117.13 177.07,108.01" fill="#4E94FA" stroke="#4E94FA" stroke-width="0.45" stroke-linejoin="round" />
     <polygon points="151.15,137.73 193.22,162.03 146,189.29 98.78,162.03 140.85,137.73 140.85,152.9 125.05,162.03 146,174.12 166.95,162.03 151.15,152.9" fill="#93E2FF" stroke="#93E2FF" stroke-width="0.45" stroke-linejoin="round" />
-    <line x1="146" y1="120" x2="146" y2="160.18" stroke="#F1F5F9" stroke-width="8.61" stroke-linecap="round" />
-    <line x1="146" y1="120" x2="111.2" y2="99.91" stroke="#F1F5F9" stroke-width="8.61" stroke-linecap="round" />
-    <line x1="146" y1="120" x2="180.8" y2="99.91" stroke="#F1F5F9" stroke-width="8.61" stroke-linecap="round" />
-    <circle cx="146" cy="120" r="13.94" fill="#F1F5F9" />
+    <circle cx="146" cy="120" r="13.94" fill="#F8FAFC" />
     <circle cx="146" cy="120" r="9.02" fill="url(#vertecs-amber)" />
   </g>
 
@@ -60,19 +44,19 @@
     </text>
 
     <g transform="translate(0, 166)" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="600">
-      <rect x="0" y="0" width="154" height="30" rx="15" fill="#FFFFFF" fill-opacity="0.09" stroke="#3B598A" stroke-width="1" />
+      <rect x="0" y="0" width="154" height="30" rx="15" fill="#1E2F50" stroke="#365080" stroke-width="1" />
       <circle cx="16" cy="15" r="4" fill="#5EEAD4" />
       <text x="28" y="19.5" fill="#F1F5F9">Deterministic ECS</text>
 
-      <rect x="166" y="0" width="142" height="30" rx="15" fill="#FFFFFF" fill-opacity="0.09" stroke="#3B598A" stroke-width="1" />
+      <rect x="166" y="0" width="142" height="30" rx="15" fill="#1E2F50" stroke="#365080" stroke-width="1" />
       <circle cx="182" cy="15" r="4" fill="#7DD3FC" />
       <text x="194" y="19.5" fill="#F1F5F9">Ink-Hull Stylized</text>
 
-      <rect x="320" y="0" width="154" height="30" rx="15" fill="#FFFFFF" fill-opacity="0.09" stroke="#3B598A" stroke-width="1" />
+      <rect x="320" y="0" width="154" height="30" rx="15" fill="#1E2F50" stroke="#365080" stroke-width="1" />
       <circle cx="336" cy="15" r="4" fill="#FCD34D" />
       <text x="348" y="19.5" fill="#F1F5F9">Planetary Worlds</text>
 
-      <rect x="486" y="0" width="114" height="30" rx="15" fill="#FFFFFF" fill-opacity="0.09" stroke="#3B598A" stroke-width="1" />
+      <rect x="486" y="0" width="114" height="30" rx="15" fill="#1E2F50" stroke="#365080" stroke-width="1" />
       <circle cx="502" cy="15" r="4" fill="#93C5FD" />
       <text x="514" y="19.5" fill="#F1F5F9">Unified UI</text>
     </g>
