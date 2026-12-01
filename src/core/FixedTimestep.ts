@@ -1,0 +1,80 @@
+import { SystemPhase } from './types';
+import type { World } from './World';
+
+export interface FixedTimestepResult {
+    /** 本帧实际跑了几个固定 sim 步。 */
+    simSteps: number;
+    /** 剩余未消费时间 / fixedDt，∈ [0,1)。渲染插值用（Phase B+）。 */
+    alpha: number;
+}
+
+/**
+ * 固定步长驱动器（方案 A：按 phase 分时钟）。
+ *
+ * 每帧把世界分三段跑，用不同时钟：
+ *
+ *   1. INPUT（once / frame，真实帧 dt）—— 采样输入只一次，避免
+ *      离散事件（on('pressed')）一帧派发多次。
+ *   2. 模拟段 PRE_PHYSICS~POST_PHYSICS（固定 dt，跑 0..maxSubSteps 次）
+ *      —— 物理 / 移动 / 炮弹 / AI / 战斗 / 装填都在这，按恒定步长积分，
+ *      帧率波动不再让它们漂移或穿模。
+ *   3. 渲染段 PRE_RENDER~CLEANUP（once / frame，真实帧 dt）—— 渲染 /
+ *      摄像机 / UI / 输入清理只跑一次。
+ *
+ * `frameDt` 已被调用方按 timeScale 缩放（暂停 = 0 → 不跑 sim）。fixedDt
+ * 恒定不受 timeScale 影响。累积时间超过 maxSubSteps×fixedDt 时丢弃积压
+ * （spiral-of-death 防护）。
+ *
+ * 现有 system 的 update(dt) 签名不变——它注册在哪个 phase 决定它走哪个
+ * 时钟，无需逐个改造。
+ *
+ * See game-engine/docs/game-design/engine-roadmap.md §3.2.
+ */
+export class FixedTimestep {
+    /** 固定模拟步长（秒）。默认 1/60。 */
+    fixedDt: number;
+    /** 单帧最多跑几个 sim 步（防止卡顿后追帧失控）。默认 5。 */
+    maxSubSteps: number;
+    private acc = 0;
+
+    constructor(opts: { fixedDt?: number; maxSubSteps?: number } = {}) {
+        this.fixedDt = opts.fixedDt ?? 1 / 60;
+        this.maxSubSteps = opts.maxSubSteps ?? 5;
+    }
+
+    /** 当前未消费的累积时间（秒）。 */
+    get accumulator(): number {
+        return this.acc;
+    }
+
+    /** 清空累积时间（场景切换 / 暂停恢复时用，避免追帧爆发）。 */
+    reset(): void {
+        this.acc = 0;
+    }
+
+    step(world: World, frameDt: number): FixedTimestepResult {
+        // 1. INPUT —— 每帧一次。
+        world.updatePhases(frameDt, SystemPhase.INPUT, SystemPhase.INPUT);
+
+        // 2. 固定步模拟段。
+        this.acc += Math.max(0, frameDt);
+        let steps = 0;
+        while (this.acc >= this.fixedDt && steps < this.maxSubSteps) {
+            world.updatePhases(this.fixedDt, SystemPhase.PRE_PHYSICS, SystemPhase.POST_PHYSICS);
+            this.acc -= this.fixedDt;
+            steps++;
+        }
+        // Spiral-of-death 防护：还有大量积压说明追不上，丢弃。
+        if (steps >= this.maxSubSteps && this.acc > this.fixedDt) {
+            this.acc = 0;
+        }
+
+        // 3. 渲染 + 清理段 —— 每帧一次。
+        world.updatePhases(frameDt, SystemPhase.PRE_RENDER, SystemPhase.CLEANUP);
+
+        return {
+            simSteps: steps,
+            alpha: this.fixedDt > 0 ? this.acc / this.fixedDt : 0,
+        };
+    }
+}

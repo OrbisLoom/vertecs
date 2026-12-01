@@ -1,0 +1,218 @@
+import type {
+    AudioBackend,
+    BackendVoice,
+    PlaySpec,
+    ChannelKey,
+    SubChannelKey,
+} from './AudioBackend';
+import { CHANNEL_KEYS } from './AudioBackend';
+
+/**
+ * In-memory `AudioBackend` for tests and headless use. No DOM, no audio.
+ *
+ *   - `now()` returns a controllable clock (advance via `setTime` / `advance`).
+ *   - `playSource` records the spec; never produces sound.
+ *   - `stop(fadeMs)` schedules the spec.onEnded callback for `now + fadeMs`,
+ *     which fires when the test next calls `setTime` / `advance` past it.
+ *   - Channel state is stored as plain numbers; `channelGain(ch)` reports the
+ *     effective gain (volume * duck * !suspended * !muted).
+ *
+ * The mock starts unlocked by default — most tests don't care about autoplay.
+ * Call `setUnlocked(false)` for tests that need to exercise the queue.
+ */
+
+interface ChannelGain {
+    volume: number;
+    muted: boolean;
+    duck: number;
+    suspended: boolean;
+}
+
+interface MockVoice {
+    id: number;
+    spec: PlaySpec;
+    startedAt: number;
+    alive: boolean;
+    volume: number;
+    pan: number;
+    /** When stop() was called, the time at which onEnded should fire. */
+    endsAt: number | null;
+    /** Cleared after firing so callbacks aren't double-fired. */
+    onEnded: (() => void) | undefined;
+}
+
+export class MockAudioBackend implements AudioBackend {
+    private clock = 0;
+    private nextId = 1;
+    private readonly channels = new Map<ChannelKey, ChannelGain>();
+    private readonly voices = new Map<number, MockVoice>();
+    private contextSuspended = false;
+    private unlocked = true;
+
+    constructor() {
+        for (const ch of CHANNEL_KEYS) {
+            this.channels.set(ch, { volume: 1, muted: false, duck: 1, suspended: false });
+        }
+    }
+
+    // ── Test-only controls ────────────────────────────────────────────
+
+    /** Jump the clock to an absolute time and process any pending onEnded. */
+    setTime(t: number): void {
+        this.clock = t;
+        this.processOnEnded();
+    }
+
+    /** Advance the clock relatively. */
+    advance(dt: number): void {
+        this.clock += dt;
+        this.processOnEnded();
+    }
+
+    /** Toggle the unlocked flag — used to exercise pre-unlock queueing. */
+    setUnlocked(v: boolean): void { this.unlocked = v; }
+
+    /**
+     * Snapshot of voices that the backend is still tracking — INCLUDES voices
+     * that have had `stop(fadeMs > 0)` called and are mid-fade. The voice is
+     * removed from this list only after `processOnEnded` fires its callback
+     * (which happens when the clock crosses `endsAt`).
+     */
+    activeVoices(): readonly Readonly<Pick<MockVoice, 'id' | 'spec' | 'startedAt' | 'volume' | 'pan'>>[] {
+        return [...this.voices.values()].map((v) => ({
+            id: v.id, spec: v.spec, startedAt: v.startedAt,
+            volume: v.volume, pan: v.pan,
+        }));
+    }
+
+    /** Effective channel gain after volume/mute/duck/suspend. */
+    channelGain(ch: ChannelKey): number {
+        const c = this.channels.get(ch);
+        if (!c) return 0;
+        if (c.suspended || this.contextSuspended) return 0;
+        if (c.muted) return 0;
+        return c.volume * c.duck;
+    }
+
+    duckMultiplier(ch: ChannelKey): number {
+        return this.channels.get(ch)?.duck ?? 1;
+    }
+
+    isContextSuspended(): boolean { return this.contextSuspended; }
+
+    // ── AudioBackend interface ────────────────────────────────────────
+
+    now(): number { return this.clock; }
+
+    initChannels(): void {
+        // Already done in constructor — keep idempotent.
+    }
+
+    setChannelVolume(channel: ChannelKey, volume: number): void {
+        const c = this.channels.get(channel);
+        if (c) c.volume = clamp01(volume);
+    }
+
+    setChannelMute(channel: ChannelKey, muted: boolean): void {
+        const c = this.channels.get(channel);
+        if (c) c.muted = muted;
+    }
+
+    setChannelDuck(channel: ChannelKey, multiplier: number, _rampMs: number): void {
+        const c = this.channels.get(channel);
+        if (c) c.duck = clamp01(multiplier);
+    }
+
+    suspend(): Promise<void> {
+        this.contextSuspended = true;
+        return Promise.resolve();
+    }
+
+    resume(): Promise<void> {
+        this.contextSuspended = false;
+        return Promise.resolve();
+    }
+
+    suspendChannel(channel: SubChannelKey): void {
+        const c = this.channels.get(channel);
+        if (c) c.suspended = true;
+    }
+
+    resumeChannel(channel: SubChannelKey): void {
+        const c = this.channels.get(channel);
+        if (c) c.suspended = false;
+    }
+
+    isUnlocked(): boolean { return this.unlocked; }
+
+    unlock(): Promise<boolean> {
+        this.unlocked = true;
+        return Promise.resolve(true);
+    }
+
+    playSource(spec: PlaySpec): BackendVoice {
+        const id = this.nextId++;
+        const voice: MockVoice = {
+            id,
+            spec,
+            startedAt: this.clock,
+            alive: true,
+            volume: spec.volume,
+            pan: spec.pan,
+            endsAt: null,
+            onEnded: spec.onEnded,
+        };
+        this.voices.set(id, voice);
+
+        return {
+            setVolume: (v) => {
+                if (voice.alive) voice.volume = clamp01(v);
+            },
+            setPan: (p) => {
+                if (voice.alive) voice.pan = clamp(p, -1, 1);
+            },
+            stop: (fadeMs) => {
+                if (!voice.alive) return;
+                voice.alive = false;
+                if (fadeMs <= 0) {
+                    this.fireOnEnded(voice);
+                } else {
+                    voice.endsAt = this.clock + fadeMs;
+                }
+            },
+        };
+    }
+
+    dispose(): void {
+        for (const v of this.voices.values()) {
+            v.alive = false;
+            v.onEnded = undefined;
+        }
+        this.voices.clear();
+    }
+
+    // ── Internal ──────────────────────────────────────────────────────
+
+    private processOnEnded(): void {
+        for (const voice of [...this.voices.values()]) {
+            if (!voice.alive && voice.endsAt != null && this.clock >= voice.endsAt) {
+                this.fireOnEnded(voice);
+            }
+        }
+    }
+
+    private fireOnEnded(voice: MockVoice): void {
+        const cb = voice.onEnded;
+        voice.onEnded = undefined;
+        this.voices.delete(voice.id);
+        if (cb) cb();
+    }
+}
+
+function clamp01(v: number): number {
+    return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+    return v < lo ? lo : v > hi ? hi : v;
+}
