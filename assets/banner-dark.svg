@@ -5,37 +5,16 @@
       <stop offset="100%" stop-color="#101D38" />
     </linearGradient>
     <radialGradient id="glow-dark-1" cx="18%" cy="48%" r="36%">
-      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.22" />
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.20" />
       <stop offset="100%" stop-color="#2DD4BF" stop-opacity="0" />
     </radialGradient>
     <radialGradient id="glow-dark-2" cx="84%" cy="22%" r="34%">
-      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.20" />
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.18" />
       <stop offset="100%" stop-color="#3B82F6" stop-opacity="0" />
     </radialGradient>
-    <linearGradient id="bg-hex" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#132549" />
-      <stop offset="100%" stop-color="#0D1933" />
-    </linearGradient>
-    <linearGradient id="left-outer" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#5EEAD4" />
-      <stop offset="100%" stop-color="#14B8A6" />
-    </linearGradient>
-    <linearGradient id="left-inner" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#22D3EE" />
-      <stop offset="100%" stop-color="#0284C7" />
-    </linearGradient>
-    <linearGradient id="right-inner" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38BDF8" />
-      <stop offset="100%" stop-color="#1D4ED8" />
-    </linearGradient>
-    <linearGradient id="right-outer" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#2563EB" />
-      <stop offset="100%" stop-color="#1E3A8A" />
-    </linearGradient>
-    <linearGradient id="amber-node" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="vertecs-amber" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#FDE047" />
-      <stop offset="55%" stop-color="#F59E0B" />
-      <stop offset="100%" stop-color="#EA580C" />
+      <stop offset="100%" stop-color="#F59E0B" />
     </linearGradient>
     <linearGradient id="ecs-accent-dark" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#5EEAD4" />
@@ -43,39 +22,28 @@
     </linearGradient>
   </defs>
 
-  <!-- Card Background -->
   <rect x="2" y="2" width="916" height="236" rx="22" fill="url(#card-dark)" stroke="#1E3A5F" stroke-width="1.5" />
   <rect x="2" y="2" width="916" height="236" rx="22" fill="url(#glow-dark-1)" />
   <rect x="2" y="2" width="916" height="236" rx="22" fill="url(#glow-dark-2)" />
 
-  <!-- Subtle Geometric Grid Dots -->
-  <g fill="#94A3B8" fill-opacity="0.14">
-    <circle cx="804" cy="48" r="2.2" /><circle cx="832" cy="48" r="2.2" /><circle cx="860" cy="48" r="2.2" />
-    <circle cx="804" cy="76" r="2.2" /><circle cx="832" cy="76" r="2.2" /><circle cx="860" cy="76" r="2.2" />
-    <circle cx="832" cy="104" r="2.2" /><circle cx="860" cy="104" r="2.2" />
-  </g>
-
-  <!-- Vertecs Mark -->
-  <g transform="translate(68, 42) scale(0.61)">
-    <polygon points="128,16 225,72 225,184 128,240 31,184 31,72" fill="url(#bg-hex)" stroke="#5EEAD4" stroke-opacity="0.45" stroke-width="3.5" stroke-linejoin="round" />
-    <g stroke="#67E8F9" stroke-opacity="0.34" stroke-width="2.2" fill="none" stroke-linecap="round">
-      <line x1="128" y1="42" x2="73" y2="66" />
-      <line x1="128" y1="42" x2="183" y2="66" />
-      <line x1="128" y1="42" x2="128" y2="128" stroke-dasharray="4 5" />
-    </g>
-    <g stroke="#060E1F" stroke-width="4.5" stroke-linejoin="round">
-      <polygon points="52,78 73,88 128,182 128,208" fill="url(#left-outer)" />
-      <polygon points="73,88 94,78 128,144 128,182" fill="url(#left-inner)" />
-      <polygon points="52,78 73,66 94,78 73,88" fill="#CCFBF1" />
-      <polygon points="162,78 183,88 128,182 128,144" fill="url(#right-inner)" />
-      <polygon points="183,88 204,78 128,208 128,182" fill="url(#right-outer)" />
-      <polygon points="162,78 183,66 204,78 183,88" fill="#BAE6FD" />
-    </g>
-    <circle cx="128" cy="42" r="7.5" fill="#0F1D3A" stroke="#67E8F9" stroke-width="3" />
-    <circle cx="73" cy="66" r="6.5" fill="#CCFBF1" stroke="#060E1F" stroke-width="3" />
-    <circle cx="183" cy="66" r="6.5" fill="#BAE6FD" stroke="#060E1F" stroke-width="3" />
-    <circle cx="128" cy="208" r="10.5" fill="url(#amber-node)" stroke="#060E1F" stroke-width="3.5" />
-    <circle cx="128" cy="208" r="3.6" fill="#FEFCE8" />
+  <!-- Modular Vertex ECS Mark -->
+  <g shape-rendering="geometricPrecision">
+    <polygon points="114.93,108.01 99.13,117.13 80.31,106.27 96.11,97.14" fill="#3FA391" stroke="#3FA391" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="120.08,99.09 120.08,80.84 101.26,69.98 101.26,88.22" fill="#226E62" stroke="#226E62" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="133.22,58.09 85.99,85.35 67.17,74.49 114.4,47.23" fill="#66D6C0" stroke="#66D6C0" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="85.99,139.88 85.99,85.35 67.17,74.49 67.17,129.02" fill="#44B3A0" stroke="#44B3A0" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="133.22,106.67 133.22,58.09 85.99,85.35 85.99,139.88 128.07,115.59 114.93,108.01 99.13,117.13 99.13,92.94 120.08,80.84 120.08,99.09" fill="#2F8F80" stroke="#2F8F80" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="171.92,99.09 171.92,80.84 190.74,69.98 190.74,88.22" fill="#0C3156" stroke="#0C3156" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="177.07,108.01 192.87,117.13 211.69,106.27 195.89,97.14" fill="#2269A3" stroke="#2269A3" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="206.01,139.88 206.01,85.35 224.83,74.49 224.83,129.02" fill="#103D69" stroke="#103D69" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="158.78,58.09 206.01,85.35 224.83,74.49 177.6,47.23" fill="#2C7AB8" stroke="#2C7AB8" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="163.93,115.59 206.01,139.88 206.01,85.35 158.78,58.09 158.78,106.67 171.92,99.09 171.92,80.84 192.87,92.94 192.87,117.13 177.07,108.01" fill="#1C5B92" stroke="#1C5B92" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="140.85,152.9 125.05,162.03 125.05,183.75 140.85,174.63" fill="#1B78B5" stroke="#1B78B5" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="151.15,152.9 166.95,162.03 166.95,183.75 151.15,174.63" fill="#288ECF" stroke="#288ECF" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="193.22,162.03 146,189.29 146,211.02 193.22,183.75" fill="#2491D5" stroke="#2491D5" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="98.78,162.03 146,189.29 146,211.02 98.78,183.75" fill="#3EAEE9" stroke="#3EAEE9" stroke-width="0.45" stroke-linejoin="round" />
+    <polygon points="151.15,137.73 193.22,162.03 146,189.29 98.78,162.03 140.85,137.73 140.85,152.9 125.05,162.03 146,174.12 166.95,162.03 151.15,152.9" fill="#5AC6F7" stroke="#5AC6F7" stroke-width="0.45" stroke-linejoin="round" />
+    <circle cx="146" cy="120" r="9.22" fill="url(#vertecs-amber)" />
   </g>
 
   <!-- Wordmark & Tagline -->
@@ -87,7 +55,6 @@
       Headless 3D ECS &amp; Stylized Three.js Game Engine in TypeScript
     </text>
 
-    <!-- Feature Pills -->
     <g transform="translate(0, 166)" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="600">
       <rect x="0" y="0" width="154" height="30" rx="15" fill="#FFFFFF" fill-opacity="0.06" stroke="#334155" stroke-width="1" />
       <circle cx="16" cy="15" r="4" fill="#2DD4BF" />
