@@ -7,8 +7,6 @@ import type { AnimatedTileDef } from '../world/MapDocument';
  * timestamp of the last frame switch. AnimatedTileSystem advances them
  * each frame; TilemapSystem reads the current frame gid when rendering
  * placeholder tiles.
- *
- * See game-engine/docs/game-design/10-world-system/design.md §13.
  */
 export class AnimatedTileStateComponent extends Component {
     readonly defs: readonly AnimatedTileDef[];

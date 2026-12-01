@@ -21,8 +21,6 @@ import type {
  *
  * VoicePool does NOT fetch buffers. The caller (AudioService.playSfx) looks
  * up the buffer and passes it in. Keeps the pool backend-agnostic.
- *
- * See game-engine/docs/game-design/09-audio-system/design.md §6.
  */
 
 export interface SfxOptions {

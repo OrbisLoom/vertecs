@@ -17,8 +17,6 @@ import { WalkabilityComponent } from '../components/WalkabilityComponent';
  * is, we test the tile under the walker's feet, not the center of their
  * sprite bounding box. Phase A: anchor IS the world position; sprites are
  * typically aligned bottom-center by the renderer.
- *
- * See game-engine/docs/game-design/10-world-system/design.md §4.
  */
 export class MovementSystem extends System {
     readonly phase = SystemPhase.PRE_PHYSICS;

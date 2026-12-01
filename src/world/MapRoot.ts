@@ -27,7 +27,6 @@ import type { DoorRegistry } from './DoorRegistry';
  * sidecar. TriggerSystem's `getMapTriggers` callback should read this,
  * NOT `doc.triggerVolumes`, so seamless-door transitions work.
  *
- * See game-engine/docs/game-design/10-world-system/design.md §9
  * and `.../seamless-transition.md` §3.3.
  */
 export class MapRootComponent extends Component {

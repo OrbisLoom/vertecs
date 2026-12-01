@@ -29,7 +29,7 @@ export const STYLE_IMPACT = new Map<string, StyleImpact>(Object.entries(BUILTIN)
 /**
  * 游戏代码扩展自定义组件时注册。
  *
- *   declare module '@openclaw/game-engine' {
+ *   declare module 'vertecs' {
  *       interface UIStyleRegistry { shipHealthBar: ShipHealthBarStyle }
  *   }
  *   registerStyleImpact('shipHealthBar', { measure: [], layout: ['dangerThreshold'] });

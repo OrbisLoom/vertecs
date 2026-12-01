@@ -11,8 +11,6 @@ import { Component } from '../core/Component';
  * FogOfWarSystem demotes all visible → explored each frame, then re-marks
  * tiles inside vision ranges as visible. Persistence: `toBase64` /
  * `fromBase64` survive save/load (40KB for a 200×200 map is trivial).
- *
- * See game-engine/docs/game-design/10-world-system/design.md §9.
  */
 export const FOG_UNSEEN = 0;
 export const FOG_EXPLORED = 1;

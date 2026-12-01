@@ -26,8 +26,6 @@ export interface AudioEmitterProps {
  *
  * Non-spatialized SFX (UI clicks, dialog beeps) bypass this system entirely
  * and call `audioService.playSfx` directly with no emitter.
- *
- * See game-engine/docs/game-design/09-audio-system/design.md §2.6 + §9.
  */
 export class AudioEmitterComponent extends Component {
     key: string;

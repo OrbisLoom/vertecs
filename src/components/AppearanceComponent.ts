@@ -13,8 +13,6 @@ export type PoseState = 'idle' | 'walk';
  * placeholder shape with a direction indicator. When art lands, a
  * CharacterAnimationSystem maps (spriteSetId, direction, pose) → sprite
  * frames without touching this component's shape.
- *
- * See game-engine/docs/game-design/11-character-npc-system/design.md §2.2.
  */
 export class AppearanceComponent extends Component {
     /** Sprite set id — points at an asset-manifest entry ('sailor-male-01'). */

@@ -17,8 +17,6 @@ import type { EntityId } from '../core/types';
  *   for this frame is already done — highlight reflects the post-move
  *   position rather than the pre-move one, which prevents a single-frame
  *   flicker when stepping into / out of range.
- *
- * See game-engine/docs/game-design/10-world-system/design.md §7.
  */
 export class InteractionSystem extends System {
     readonly phase = SystemPhase.POST_PHYSICS;

@@ -11,8 +11,6 @@ import { AnimatedTileStateComponent } from '../components/AnimatedTileStateCompo
  *
  * Runs in PRE_RENDER so the frame index reflects the latest before tiles
  * draw.
- *
- * See game-engine/docs/game-design/10-world-system/design.md §13.
  */
 export class AnimatedTileSystem extends System {
     readonly phase = SystemPhase.PRE_RENDER;

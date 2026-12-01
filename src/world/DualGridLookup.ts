@@ -1,8 +1,6 @@
 /**
  * 双网格地形自动拼接 —— 查找表（纯数据，无 Pixi 依赖）
  *
- * 见 game-engine/docs/game-design/23-dual-grid-autotile/design.md §2。
- *
  * 核心思想：显示网格相对数据网格偏移半格、尺寸 (W+1)×(H+1)。每个显示瓦片
  * 的 4 个角对准 4 个数据格中心；对某地形，四角是否"填充"→ 4-bit mask（16 种）
  * → marching squares → 用 5 张基图 + 顺时针旋转拼出全部 16 种。

@@ -23,8 +23,6 @@ const ARRIVE_EPSILON = 4;
  *   talking/busy → frozen (velocity zeroed); driven externally
  *
  * `rand` and `now` are injectable for deterministic tests.
- *
- * See game-engine/docs/game-design/11-character-npc-system/design.md §3.2.
  */
 export class NpcBehaviorSystem extends System {
     readonly phase = SystemPhase.PRE_PHYSICS;

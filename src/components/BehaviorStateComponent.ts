@@ -6,8 +6,6 @@ export type BehaviorState = 'idle' | 'wander' | 'patrol' | 'talking' | 'busy';
  * AI state for an NPC. Read + written by `NpcBehaviorSystem`. External code
  * (the interaction router) flips `state` to 'talking'/'busy' to freeze the
  * NPC during a conversation, then back to 'idle' when done.
- *
- * See game-engine/docs/game-design/11-character-npc-system/design.md §3.1.
  */
 export class BehaviorStateComponent extends Component {
     state: BehaviorState;

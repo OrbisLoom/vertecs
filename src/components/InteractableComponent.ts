@@ -8,8 +8,6 @@ import { Component } from '../core/Component';
  *
  * Common uses: NPCs, barrels, chests, signs, door bells, levers. Doors
  * usually go through TriggerVolume instead (auto on contact).
- *
- * See game-engine/docs/game-design/10-world-system/design.md §7.
  */
 export class InteractableComponent extends Component {
     /** World-unit radius. Player must be within this to interact. */

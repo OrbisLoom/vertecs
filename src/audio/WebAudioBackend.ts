@@ -23,8 +23,6 @@ import { CHANNEL_KEYS, SUB_CHANNEL_KEYS } from './AudioBackend';
  *      uiVolume  → uiDuck  ─┘
  *
  * Per-voice graph: source → gain → panner → channel.duck node.
- *
- * See game-engine/docs/game-design/09-audio-system/design.md §3.1 + §11.
  */
 
 export interface WebAudioBackendConfig {

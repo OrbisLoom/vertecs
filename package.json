@@ -1,9 +1,45 @@
 {
   "name": "vertecs",
   "version": "0.1.0",
-  "description": "Vertecs — Vertex + ECS 3D TypeScript Game Engine on Three.js",
+  "description": "Vertecs (Vertex + ECS) — Headless 3D ECS & Stylized Three.js Game Engine in TypeScript",
   "type": "module",
   "license": "MIT",
+  "author": "zhang-dc",
+  "homepage": "https://github.com/zhang-dc/vertecs#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zhang-dc/vertecs.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zhang-dc/vertecs/issues"
+  },
+  "keywords": [
+    "vertecs",
+    "ecs",
+    "game-engine",
+    "threejs",
+    "3d",
+    "typescript",
+    "stylized",
+    "cel-shading",
+    "procedural-generation",
+    "webgl",
+    "headless-simulation"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "sideEffects": false,
+  "files": [
+    "src",
+    "dist",
+    "assets",
+    "docs",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -20,7 +56,8 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm test"
   },
   "dependencies": {
     "three": "^0.186.0"

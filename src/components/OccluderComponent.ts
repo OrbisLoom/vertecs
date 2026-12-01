@@ -8,8 +8,6 @@ import { Component } from '../core/Component';
  * Pair with a SpriteComponent on the same entity. OccluderSystem writes
  * the computed alpha into `BuildingExteriorComponent.currentAlpha` and
  * also pushes it to `SpriteComponent.alpha` so the renderer picks it up.
- *
- * See game-engine/docs/game-design/10-world-system/design.md §8.
  */
 export class OccluderComponent extends Component {
     /** Target alpha while the player is inside the footprint. */

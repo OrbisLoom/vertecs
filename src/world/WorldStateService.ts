@@ -72,8 +72,6 @@ export interface MapRuntimeState {
  *
  * The host wires `getActiveMapRoot` to point at the current scene's map
  * root entity; that's where MapRootComponent + FogOfWarComponent live.
- *
- * See game-engine/docs/game-design/10-world-system/design.md §11 + impl §T14.
  */
 export class WorldStateService {
     private cachedInactive: Record<string, PerMapRuntime> = {};

@@ -122,8 +122,6 @@ export interface AnimatedTileDef {
  * Design contract: the interior MapDocument must expose `interiorAnchor` in
  * its `spawnAnchors[]`; placing it OUTSIDE any `interiorExitRect` avoids
  * immediate re-trigger on entry.
- *
- * See game-engine/docs/game-design/10-world-system/seamless-transition.md.
  */
 export interface BuildingDoorDef {
     /** Unique within the owning MapDocument's `doors[]`. Drives trigger names. */
@@ -161,8 +159,6 @@ export interface CameraHint {
  * An NPC to spawn when this map loads. References an `NpcArchetypeDef` by id;
  * `NpcSpawner` reads the archetype to compose the entity, applying any
  * per-spawn overrides below.
- *
- * See game-engine/docs/game-design/11-character-npc-system/design.md §4.2.
  */
 export interface NpcSpawnDef {
     /** Unique within this map's `npcSpawns`. Persistence key (per map). */

@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 240" width="920" height="240" role="img" aria-label="Vertecs — 3D ECS &amp; Stylized Three.js Game Engine">
+  <defs>
+    <linearGradient id="card-light" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#EEF6FF" />
+    </linearGradient>
+    <radialGradient id="glow-light-1" cx="18%" cy="45%" r="36%">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#2DD4BF" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glow-light-2" cx="84%" cy="22%" r="32%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="bg-hex" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F1D3A" />
+      <stop offset="100%" stop-color="#162D56" />
+    </linearGradient>
+    <linearGradient id="left-outer" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5EEAD4" />
+      <stop offset="100%" stop-color="#14B8A6" />
+    </linearGradient>
+    <linearGradient id="left-inner" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22D3EE" />
+      <stop offset="100%" stop-color="#0284C7" />
+    </linearGradient>
+    <linearGradient id="right-inner" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+    <linearGradient id="right-outer" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1E3A8A" />
+    </linearGradient>
+    <linearGradient id="amber-node" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="55%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#EA580C" />
+    </linearGradient>
+    <linearGradient id="ecs-accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0D9488" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+  </defs>
+
+  <!-- Card Background -->
+  <rect x="2" y="2" width="916" height="236" rx="22" fill="url(#card-light)" stroke="#CBD5E1" stroke-width="1.5" />
+  <rect x="2" y="2" width="916" height="236" rx="22" fill="url(#glow-light-1)" />
+  <rect x="2" y="2" width="916" height="236" rx="22" fill="url(#glow-light-2)" />
+
+  <!-- Subtle Geometric Grid Dots -->
+  <g fill="#0F172A" fill-opacity="0.06">
+    <circle cx="804" cy="48" r="2.2" /><circle cx="832" cy="48" r="2.2" /><circle cx="860" cy="48" r="2.2" />
+    <circle cx="804" cy="76" r="2.2" /><circle cx="832" cy="76" r="2.2" /><circle cx="860" cy="76" r="2.2" />
+    <circle cx="832" cy="104" r="2.2" /><circle cx="860" cy="104" r="2.2" />
+  </g>
+
+  <!-- Vertecs Mark (scaled from 256 -> 156 at x=64, y=42) -->
+  <g transform="translate(68, 42) scale(0.61)">
+    <polygon points="128,16 225,72 225,184 128,240 31,184 31,72" fill="url(#bg-hex)" stroke="#2DD4BF" stroke-opacity="0.45" stroke-width="3.5" stroke-linejoin="round" />
+    <g stroke="#67E8F9" stroke-opacity="0.32" stroke-width="2.2" fill="none" stroke-linecap="round">
+      <line x1="128" y1="42" x2="73" y2="66" />
+      <line x1="128" y1="42" x2="183" y2="66" />
+      <line x1="128" y1="42" x2="128" y2="128" stroke-dasharray="4 5" />
+    </g>
+    <g stroke="#0A162E" stroke-width="4.5" stroke-linejoin="round">
+      <polygon points="52,78 73,88 128,182 128,208" fill="url(#left-outer)" />
+      <polygon points="73,88 94,78 128,144 128,182" fill="url(#left-inner)" />
+      <polygon points="52,78 73,66 94,78 73,88" fill="#CCFBF1" />
+      <polygon points="162,78 183,88 128,182 128,144" fill="url(#right-inner)" />
+      <polygon points="183,88 204,78 128,208 128,182" fill="url(#right-outer)" />
+      <polygon points="162,78 183,66 204,78 183,88" fill="#BAE6FD" />
+    </g>
+    <circle cx="128" cy="42" r="7.5" fill="#0F1D3A" stroke="#67E8F9" stroke-width="3" />
+    <circle cx="73" cy="66" r="6.5" fill="#CCFBF1" stroke="#0A162E" stroke-width="3" />
+    <circle cx="183" cy="66" r="6.5" fill="#BAE6FD" stroke="#0A162E" stroke-width="3" />
+    <circle cx="128" cy="208" r="10.5" fill="url(#amber-node)" stroke="#0A162E" stroke-width="3.5" />
+    <circle cx="128" cy="208" r="3.6" fill="#FEFCE8" />
+  </g>
+
+  <!-- Wordmark & Tagline -->
+  <g transform="translate(262, 0)">
+    <text x="0" y="108" font-family="'Space Grotesk', 'Segoe UI', Inter, system-ui, -apple-system, sans-serif" font-size="66" font-weight="800" letter-spacing="4" fill="#0F172A">
+      VERT<tspan fill="url(#ecs-accent)">ECS</tspan>
+    </text>
+    <text x="2" y="144" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="20" font-weight="500" fill="#475569">
+      Headless 3D ECS &amp; Stylized Three.js Game Engine in TypeScript
+    </text>
+
+    <!-- Feature Pills -->
+    <g transform="translate(0, 166)" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="600">
+      <rect x="0" y="0" width="154" height="30" rx="15" fill="#0F172A" fill-opacity="0.06" stroke="#CBD5E1" stroke-width="1" />
+      <circle cx="16" cy="15" r="4" fill="#14B8A6" />
+      <text x="28" y="19.5" fill="#1E293B">Deterministic ECS</text>
+
+      <rect x="166" y="0" width="142" height="30" rx="15" fill="#0F172A" fill-opacity="0.06" stroke="#CBD5E1" stroke-width="1" />
+      <circle cx="182" cy="15" r="4" fill="#2563EB" />
+      <text x="194" y="19.5" fill="#1E293B">Ink-Hull Stylized</text>
+
+      <rect x="320" y="0" width="154" height="30" rx="15" fill="#0F172A" fill-opacity="0.06" stroke="#CBD5E1" stroke-width="1" />
+      <circle cx="336" cy="15" r="4" fill="#F59E0B" />
+      <text x="348" y="19.5" fill="#1E293B">Planetary Worlds</text>
+
+      <rect x="486" y="0" width="114" height="30" rx="15" fill="#0F172A" fill-opacity="0.06" stroke="#CBD5E1" stroke-width="1" />
+      <circle cx="502" cy="15" r="4" fill="#0284C7" />
+      <text x="514" y="19.5" fill="#1E293B">Unified UI</text>
+    </g>
+  </g>
+</svg>

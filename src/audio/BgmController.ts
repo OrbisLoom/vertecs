@@ -19,8 +19,6 @@ import type {
  *
  * BgmController doesn't fetch buffers — the caller (AudioService.playBgm)
  * looks up the asset key first and passes the buffer in.
- *
- * See game-engine/docs/game-design/09-audio-system/design.md §7.
  */
 
 export interface BgmOptions {

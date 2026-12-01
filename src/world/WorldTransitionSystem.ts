@@ -22,8 +22,6 @@ import type { SpawnAnchor } from './MapDocument';
  * passes its dt in. Tests advance a controlled clock. While a transition
  * is in progress, `getOverlayAlpha()` reports the current fade value so
  * the renderer can draw a full-screen black rect over the canvas.
- *
- * See game-engine/docs/game-design/10-world-system/design.md §10.
  */
 
 export interface TransitionTarget {

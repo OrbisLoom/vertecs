@@ -15,8 +15,6 @@ import type { InputManager } from '../input/InputManager';
  * path — the player is just a Character whose walker is driven by input.
  *
  * Register before MovementSystem so the velocity is set for the same frame.
- *
- * See game-engine/docs/game-design/11-character-npc-system/design.md §2.5.
  */
 export class PlayerControlSystem extends System {
     readonly phase = SystemPhase.PRE_PHYSICS;

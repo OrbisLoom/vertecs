@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Vertecs Logo">
+  <defs>
+    <linearGradient id="bg-hex" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F1D3A" />
+      <stop offset="100%" stop-color="#162D56" />
+    </linearGradient>
+    <linearGradient id="left-outer" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5EEAD4" />
+      <stop offset="100%" stop-color="#14B8A6" />
+    </linearGradient>
+    <linearGradient id="left-inner" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22D3EE" />
+      <stop offset="100%" stop-color="#0284C7" />
+    </linearGradient>
+    <linearGradient id="right-inner" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+    <linearGradient id="right-outer" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1E3A8A" />
+    </linearGradient>
+    <linearGradient id="amber-node" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="55%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#EA580C" />
+    </linearGradient>
+    <filter id="soft-shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#060D1E" flood-opacity="0.38" />
+    </filter>
+  </defs>
+
+  <!-- Outer Isometric Hexagon Badge -->
+  <polygon
+    points="128,16 225,72 225,184 128,240 31,184 31,72"
+    fill="url(#bg-hex)"
+    stroke="#2DD4BF"
+    stroke-opacity="0.32"
+    stroke-width="3"
+    stroke-linejoin="round"
+  />
+
+  <!-- Subtle ECS Wireframe Lattice -->
+  <g stroke="#67E8F9" stroke-opacity="0.28" stroke-width="2" fill="none" stroke-linecap="round">
+    <line x1="128" y1="42" x2="73" y2="66" />
+    <line x1="128" y1="42" x2="183" y2="66" />
+    <line x1="128" y1="42" x2="128" y2="128" stroke-dasharray="4 5" />
+    <line x1="31" y1="72" x2="73" y2="66" stroke-opacity="0.18" />
+    <line x1="225" y1="72" x2="183" y2="66" stroke-opacity="0.18" />
+    <line x1="31" y1="184" x2="128" y2="208" stroke-opacity="0.16" />
+    <line x1="225" y1="184" x2="128" y2="208" stroke-opacity="0.16" />
+  </g>
+
+  <!-- 3D Faceted V Prism with Ink-Hull Contour -->
+  <g filter="url(#soft-shadow)" stroke="#0A162E" stroke-width="4.5" stroke-linejoin="round">
+    <!-- Left Wing Outer & Inner Facets -->
+    <polygon points="52,78 73,88 128,182 128,208" fill="url(#left-outer)" />
+    <polygon points="73,88 94,78 128,144 128,182" fill="url(#left-inner)" />
+    <!-- Left Top Isometric Cap -->
+    <polygon points="52,78 73,66 94,78 73,88" fill="#CCFBF1" />
+
+    <!-- Right Wing Inner & Outer Facets -->
+    <polygon points="162,78 183,88 128,182 128,144" fill="url(#right-inner)" />
+    <polygon points="183,88 204,78 128,208 128,182" fill="url(#right-outer)" />
+    <!-- Right Top Isometric Cap -->
+    <polygon points="162,78 183,66 204,78 183,88" fill="#BAE6FD" />
+  </g>
+
+  <!-- Crisp Specular Edge Highlights -->
+  <g stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1.8" fill="none" stroke-linecap="round">
+    <line x1="73" y1="88" x2="128" y2="182" />
+    <line x1="183" y1="88" x2="128" y2="182" stroke-opacity="0.28" />
+  </g>
+
+  <!-- ECS Vertex Nodes -->
+  <!-- Top Center Hub Node -->
+  <circle cx="128" cy="42" r="7.5" fill="#0F1D3A" stroke="#67E8F9" stroke-width="3" />
+  <circle cx="128" cy="42" r="2.5" fill="#E0F2FE" />
+
+  <!-- Top-Left & Top-Right Vertex Nodes -->
+  <circle cx="73" cy="66" r="6.5" fill="#CCFBF1" stroke="#0A162E" stroke-width="3" />
+  <circle cx="183" cy="66" r="6.5" fill="#BAE6FD" stroke="#0A162E" stroke-width="3" />
+
+  <!-- Bottom Keystone Apex Vertex -->
+  <circle cx="128" cy="208" r="10.5" fill="url(#amber-node)" stroke="#0A162E" stroke-width="3.5" />
+  <circle cx="128" cy="208" r="3.6" fill="#FEFCE8" />
+</svg>

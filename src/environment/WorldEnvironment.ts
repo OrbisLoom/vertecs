@@ -7,8 +7,6 @@
  * This is the single contact surface with the future TimeSystem /
  * WeatherSystem: when those land, a `WorldClockEnvironment implements
  * WorldEnvironment` drops in and no consumer changes a line.
- *
- * See game-engine/docs/game-design/28-fishing-system/design.md §3.4.
  */
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';

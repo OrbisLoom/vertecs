@@ -8,8 +8,6 @@ import { Component } from '../core/Component';
  *
  * Phase A: circular range (`dist ≤ range`), no shadow casting. Multiple
  * entities can have VisionComponent and their visibility unions.
- *
- * See game-engine/docs/game-design/10-world-system/design.md §9.
  */
 export class VisionComponent extends Component {
     /** Vision radius in TILES (not pixels). Default 8. */

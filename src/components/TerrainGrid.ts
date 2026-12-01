@@ -16,8 +16,6 @@ export interface TerrainLayerDef {
 /**
  * 地形网格组件（双网格自动拼接的数据源）
  *
- * 见 game-engine/docs/game-design/23-dual-grid-autotile/design.md §4.1。
- *
  * 只存"每格地形索引" + "层定义"，不存任何图形/gid。显示网格（偏移半格、
  * 尺寸 (W+1)×(H+1)）由 AutotileMeshSystem 在渲染时按四角采样算出，不落数据。
  */

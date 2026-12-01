@@ -20,8 +20,6 @@ export interface PathfindOptions {
  * Not an ECS system — call `findPath` directly. Pathfinding is on-demand
  * (mouse click → plot route), not per-frame, so polling open queue with a
  * linear scan is acceptable up to 200×200 maps.
- *
- * See game-engine/docs/game-design/10-world-system/design.md §5 + impl §T3.
  */
 export class PathfindingService {
     constructor(private readonly getWalk: () => WalkabilityComponent | null) {}

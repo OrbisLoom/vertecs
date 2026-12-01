@@ -1,0 +1,52 @@
+name: Bug Report
+description: Report a reproducible defect in Vertecs
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Description
+      description: Clear, concise description of what went wrong.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: subsystem
+    attributes:
+      label: Affected Subsystem
+      options:
+        - core (ECS / FixedTimestep / CommandBus)
+        - world (PlanetWorld / ExploreMap / gridPath)
+        - renderer/style-b (3D Stylized Pipeline)
+        - renderer/three2d & ui (Orthographic UI / Layout)
+        - runtime3d (SaveRegistry / Presentation Port / Rigs)
+        - input / audio / text / physics / environment
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction Steps
+      description: Minimal code snippet or steps to reproduce the issue.
+      placeholder: |
+        1. Create a World with ...
+        2. Run ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "Node 22, Three.js 0.186, Chrome 131 / Windows 11"

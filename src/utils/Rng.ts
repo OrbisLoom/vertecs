@@ -4,8 +4,6 @@
  * Every gameplay roll takes an injected `() => number` instead of reaching
  * for `Math.random`, so a run can be replayed byte-for-byte from a seed
  * (dev-standards §7.3) and every judgement layer stays unit-testable.
- *
- * See game-engine/docs/game-design/28-fishing-system/design.md §4.
  */
 
 /**

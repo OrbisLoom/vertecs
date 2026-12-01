@@ -9,8 +9,6 @@ import type { BuildingDoorDef } from './MapDocument';
  * its doors are also registered here. `createMapRoot` / `swapMapDocument`
  * consult this to merge door-derived trigger volumes with hand-authored
  * ones at runtime.
- *
- * See game-engine/docs/game-design/10-world-system/seamless-transition.md.
  */
 export interface DoorEntry {
     /** The exterior mapId that owns this door. */

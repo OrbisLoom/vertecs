@@ -15,8 +15,6 @@ const MOVING_EPSILON = 1;
  * Works for player and NPC alike (both have Walker + Appearance). A future
  * CharacterAnimationSystem turns (spriteSetId, direction, pose) into actual
  * sprite frames; this system only maintains the data those frames key off.
- *
- * See game-engine/docs/game-design/11-character-npc-system/design.md §2.2.
  */
 export class CharacterFacingSystem extends System {
     readonly phase = SystemPhase.PRE_RENDER;

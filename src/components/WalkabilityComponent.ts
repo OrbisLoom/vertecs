@@ -18,8 +18,6 @@ import {
  * The component owns its mask buffer (cloned from `MapDocument.walkabilityMask`
  * when the map is loaded) so per-tile mutations during play don't leak back
  * into the document.
- *
- * See game-engine/docs/game-design/10-world-system/design.md §4.
  */
 export class WalkabilityComponent extends Component {
     readonly width: number;

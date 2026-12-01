@@ -34,15 +34,18 @@ export function ensureSmoothOutlineNormals(geo: T.BufferGeometry): { geo: T.Buff
     if (!geo.getAttribute('normal')) geo.computeVertexNormals();
     const nrm = geo.getAttribute('normal') as T.BufferAttribute;
 
-    // 1. 通过几何三角绕向法线 vs 顶点法线 + 有向体积检测是否反向绕向
+    // 1. 通过几何三角绕向法线 vs 顶点法线 + 平移不变有向体积检测是否反向绕向
+    // 注意：必须减去参考点 ref 并全量遍历（不能跳步采样！），否则偏离原点的低模挂件（如头顶小鸟）跳步采样会让有向体积符号随机翻转，导致墨壳内缩消失！
     const idx = geo.index;
     const triCount = Math.floor((idx ? idx.count : pos.count) / 3);
     const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+    const ref = new T.Vector3();
+    if (pos.count > 0) ref.fromBufferAttribute(pos, 0);
     const e1 = new T.Vector3(), e2 = new T.Vector3(), fn = new T.Vector3(), vn = new T.Vector3();
+    const ar = new T.Vector3();
     let agreeSum = 0;
     let signedVol = 0;
-    const step = Math.max(1, Math.floor(triCount / 240));
-    for (let t = 0; t < triCount; t += step) {
+    for (let t = 0; t < triCount; t++) {
         const i0 = idx ? idx.getX(t * 3) : t * 3;
         const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
         const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
@@ -54,7 +57,8 @@ export function ensureSmoothOutlineNormals(geo: T.BufferGeometry): { geo: T.Buff
         fn.crossVectors(e1, e2);
         vn.fromBufferAttribute(nrm, i0);
         agreeSum += fn.dot(vn);
-        signedVol += a.dot(fn);
+        ar.subVectors(a, ref);
+        signedVol += ar.dot(fn);
     }
     // windingFlipped：三角形绕向本身朝内（常见于 Blender 负缩放/镜像导出的角色模型）
     // normalInward：绕向和法线一起朝内（需要把外扩法线取反）

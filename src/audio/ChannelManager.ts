@@ -18,8 +18,6 @@ import type { SharedState } from '../scene/SharedState';
  * Hold expiry is checked in `tick()` (called from `AudioService.tick`),
  * NOT via `setTimeout` — this keeps the math deterministic against the
  * Mock backend's controllable clock.
- *
- * See game-engine/docs/game-design/09-audio-system/design.md §5.
  */
 
 export interface DuckOptions {

@@ -1,0 +1,29 @@
+name: Feature Request
+description: Propose a generic engine capability for Vertecs
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Motivation & Use Case
+      description: What problem does this solve at the engine level?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API / Design
+      description: Sketch the proposed interface, subsystem placement, and headless compatibility.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Engine Invariants Check
+      options:
+        - label: This capability is game-agnostic (contains no game-specific rules or content).
+          required: true
+        - label: It keeps runtime dependencies minimal (no heavy third-party dependencies).

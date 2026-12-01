@@ -13,8 +13,6 @@ import { Component } from '../core/Component';
  * fades the sprite accordingly via OccluderComponent.
  *
  * For the interior (Type B) of the same building see BuildingInteriorComponent.
- *
- * See game-engine/docs/game-design/10-world-system/design.md §2.2.
  */
 export class BuildingExteriorComponent extends Component {
     readonly id: string;

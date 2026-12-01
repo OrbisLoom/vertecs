@@ -6,8 +6,6 @@ import type { Gender } from '../components/IdentityComponent';
  * id in `MapDocument.npcSpawns`; the `NpcSpawner` reads it to compose the
  * entity's components. Analogous to BuildingDoorDef/BuildingTypeDef: the
  * map declares data, the engine assembles components.
- *
- * See game-engine/docs/game-design/11-character-npc-system/design.md §4.1.
  */
 export interface NpcArchetypeDef {
     /** Unique id ('bartender' / 'sailor' / 'governor'). */

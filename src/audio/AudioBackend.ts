@@ -6,8 +6,6 @@
  * unit-test mixer / voice-pool / ducking math against `MockAudioBackend`
  * (vitest, no DOM) and run the same logic in the browser via
  * `WebAudioBackend`.
- *
- * See game-engine/docs/game-design/09-audio-system/design.md §3.
  */
 
 // ── Channel keys ──────────────────────────────────────────────────────

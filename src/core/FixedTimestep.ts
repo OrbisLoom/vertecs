@@ -27,8 +27,6 @@ export interface FixedTimestepResult {
  *
  * 现有 system 的 update(dt) 签名不变——它注册在哪个 phase 决定它走哪个
  * 时钟，无需逐个改造。
- *
- * See game-engine/docs/game-design/engine-roadmap.md §3.2.
  */
 export class FixedTimestep {
     /** 固定模拟步长（秒）。默认 1/60。 */

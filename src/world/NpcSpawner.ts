@@ -17,8 +17,6 @@ import type { BehaviorState } from '../components/BehaviorStateComponent';
  * Mutable per-map NPC state that survives map unload (lives in
  * WorldStateService). `NpcSpawner` reads it on spawn (skip removed, override
  * positions) and writes it on despawn (record current positions).
- *
- * See game-engine/docs/game-design/11-character-npc-system/design.md §8.
  */
 export interface PerMapNpcState {
     /** Spawn ids removed by story — skipped on respawn. */
@@ -59,8 +57,6 @@ export function deserializeNpcState(data: SerializedNpcState): PerMapNpcState {
  * Identity + Appearance + Transform + Walker + AIControlled + BehaviorState;
  * Interactable / DialogRef / ShopRef are attached only when the archetype
  * (or spawn override) declares them.
- *
- * See game-engine/docs/game-design/11-character-npc-system/design.md §4.3.
  */
 export class NpcSpawner {
     constructor(private readonly archetypes: NpcArchetypeRegistry) {}

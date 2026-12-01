@@ -5,8 +5,6 @@ import type { ItemDef } from './ItemDef';
  * asset manifest). `InventoryComponent` reads through `InventoryDefSource`
  * (a module-level singleton) so it does not need to hold a registry ref
  * itself.
- *
- * See game-engine/docs/game-design/13-item-inventory-system/design.md §3.
  */
 export class ItemDefRegistry {
     private readonly byId = new Map<string, ItemDef>();

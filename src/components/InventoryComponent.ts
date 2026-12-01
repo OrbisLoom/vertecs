@@ -28,8 +28,6 @@ export interface InventoryOptions {
  * The component does NOT hold a `World` or `ItemDefRegistry` reference;
  * defs are resolved through the module-level `InventoryDefSource` and
  * events through `InventoryEventSink` (set once at boot).
- *
- * See game-engine/docs/game-design/13-item-inventory-system/design.md §2.3 + §4.
  */
 export class InventoryComponent extends Component {
     private readonly _stacks: ItemStack[] = [];

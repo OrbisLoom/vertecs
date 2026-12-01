@@ -9,8 +9,6 @@ import type { ItemDef } from './ItemDef';
  * Tests reset between cases via `setInventoryDefSource(null)`.
  *
  * Unknown items fall back to weight=0, maxStack=1 (see InventoryComponent).
- *
- * See game-engine/docs/game-design/13-item-inventory-system/design.md §2.3.
  */
 export interface InventoryDefSource {
     getDef(id: string): ItemDef | undefined;

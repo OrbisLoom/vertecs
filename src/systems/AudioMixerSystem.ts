@@ -31,8 +31,6 @@ export interface CameraView {
  *
  * Non-spatialized SFX never enter this loop — they call
  * `audio.playSfx(key)` and the pan/volume set at play time persist.
- *
- * See game-engine/docs/game-design/09-audio-system/design.md §9.
  */
 export class AudioMixerSystem extends System {
     constructor(

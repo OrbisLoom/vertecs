@@ -28,8 +28,6 @@ export interface StairLink {
  * The BuildingInteriorComponent is **data-only** in Phase A — there's no
  * BuildingInteriorSystem. Game-side code (or WorldTransitionSystem)
  * consumes the data when wiring up trigger payloads.
- *
- * See game-engine/docs/game-design/10-world-system/design.md §2.2.
  */
 export class BuildingInteriorComponent extends Component {
     readonly id: string;

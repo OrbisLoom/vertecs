@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Architecture Documentation
+    url: https://github.com/zhang-dc/vertecs/blob/main/docs/architecture.md
+    about: Read the Vertecs architecture specification before proposing structural changes.

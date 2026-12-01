@@ -5,7 +5,7 @@ import type { TextEffectDef } from '../text/TextEffects';
  *
  * 游戏代码可通过 TypeScript 接口合并（module augmentation）扩展：
  *
- *   declare module '@openclaw/game-engine' {
+ *   declare module 'vertecs' {
  *     interface UIStyleRegistry { shipHealthBar: ShipHealthBarStyle }
  *   }
  */

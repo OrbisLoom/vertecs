@@ -15,8 +15,6 @@ import { VisionComponent } from '../components/VisionComponent';
  * Tile coordinates are derived from the entity's worldPosition divided by
  * tile size (callback-supplied so this system stays decoupled from
  * MapRootComponent).
- *
- * See game-engine/docs/game-design/10-world-system/design.md §9.
  */
 export class FogOfWarSystem extends System {
     readonly phase = SystemPhase.PRE_RENDER;

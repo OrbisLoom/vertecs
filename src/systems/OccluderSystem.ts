@@ -22,8 +22,6 @@ import { SpriteComponent } from '../components/Sprite';
  * the camera). The player is BEHIND the building when they are NORTH of
  * that front edge — i.e. `player.y < baseY` — so the roof sprite would
  * otherwise obscure them.
- *
- * See game-engine/docs/game-design/10-world-system/design.md §8.
  */
 export class OccluderSystem extends System {
     readonly phase = SystemPhase.PRE_RENDER;

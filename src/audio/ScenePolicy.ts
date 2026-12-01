@@ -7,8 +7,6 @@ import type { ChannelKey } from './AudioBackend';
  *   play     — normal, full effective gain
  *   duck30   — apply a manual duck at 30% (auto-revives on resume)
  *   suspend  — channel-level suspend; sources keep position
- *
- * See game-engine/docs/game-design/09-audio-system/design.md §10.
  */
 export type ChannelMode = 'play' | 'duck30' | 'suspend';
 

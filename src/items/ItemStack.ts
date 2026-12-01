@@ -4,8 +4,6 @@
  * instance items land (Phase B, equipment with durability/enchant), the
  * structure extends with an optional `instanceId` + `state` and consumers
  * branch on its presence.
- *
- * See game-engine/docs/game-design/13-item-inventory-system/design.md §2.2.
  */
 export interface ItemStack {
     itemId: string;

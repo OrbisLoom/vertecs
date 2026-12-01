@@ -140,9 +140,6 @@ export type EnvironmentField = 'season' | 'timeOfDay' | 'weather' | 'temperature
  *
  * Deliberately NOT a half-built TimeSystem — nothing here models fronts,
  * pressure or climate bands, so none of it becomes debt for the real systems.
- *
- * See game-engine/docs/game-design/28-fishing-system/design.md §3.4 and
- * game-engine/docs/game-design/29-farming-system/design.md §3.1.
  */
 export class StaticEnvironment implements SamplingEnvironment {
     readonly clock: EnvironmentClock;

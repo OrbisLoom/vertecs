@@ -6,8 +6,6 @@
  * Phase A is pure data: no effect logic, no equipment slot info — those
  * live on the consuming systems (consumables / equipment / combat) when
  * they get designed.
- *
- * See game-engine/docs/game-design/13-item-inventory-system/design.md §2.1.
  */
 
 export type ItemCategory =

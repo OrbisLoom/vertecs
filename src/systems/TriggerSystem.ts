@@ -23,8 +23,6 @@ import type { TriggerPayload, TriggerVolumeDef, TriggerFireMode } from '../world
  *
  * The `cooldownMs` field gates `inside`-mode triggers so the dispatcher
  * isn't spammed at 60 Hz.
- *
- * See game-engine/docs/game-design/10-world-system/design.md §6.
  */
 export class TriggerSystem extends System {
     readonly phase = SystemPhase.POST_PHYSICS;
