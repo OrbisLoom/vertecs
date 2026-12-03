@@ -19,7 +19,8 @@
 
 ```text
 vertecs/src/
-├── core/           # ECS kernel: World, Entity, Component, System, ResourceKey, FixedTimestep, CommandBus, Schema
+├── core/           # ECS kernel: World, Entity, Component, System, ResourceKey, FixedTimestep, CommandBus, EventBus (ev.*), defineSystem (DAG)
+├── app/            # Progressive microkernel: createGame(), definePlugin(), PluginGroup, ExtensionPoint<F>
 ├── jsx/            # Zero-dependency EC TSX runtime: <entity>, component()/components() (`c.*`), spawn/spawnAll, mountEntity reconciliation
 ├── math/ & utils/  # Vec2, AABB, MathUtils, EventEmitter, ObjectPool, IdGenerator, seeded Rng
 ├── time/           # WorldClock, CalendarDef, TimeCursor, ClimateBand, season helpers

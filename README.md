@@ -138,8 +138,9 @@ saves.save();
 
 ```bash
 npm install
-npm run typecheck   # Strict TypeScript check (tsc --noEmit)
+npm run typecheck   # Strict TypeScript check (src + TSX tests)
 npm test            # Standalone Vitest suite
+npm run bench       # Core ECS, TSX, EventBus & plugin benchmarks
 npm run check       # Run typecheck + tests
 ```
 

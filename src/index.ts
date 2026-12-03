@@ -12,6 +12,35 @@ export { createResourceKey } from './core/Resources';
 export type { ResourceKey } from './core/Resources';
 export { CommandBus, COMMAND_BUS, COMMAND_EVENT } from './core/CommandBus';
 export type { GameCommand, CommandResult, CommandHandler, CommandEvent, CommandDef, CommandCtx, CommandInfo } from './core/CommandBus';
+export { EventBus, createEvents, event, isEventChannel, eventPathMatches } from './core/EventBus';
+export type { EventChannel, EventSpec, EventTree, EventRecord, EventObserveOptions } from './core/EventBus';
+export {
+    defineSystem,
+    DeclaredSystem,
+    resolvePhase,
+    phaseLabel,
+    inferRealm,
+    analyzeEventFlow,
+    buildParallelWaves,
+    formatEventFlow,
+} from './core/defineSystem';
+export type {
+    PhaseName,
+    SystemRealm,
+    SystemAccess,
+    SystemConfig,
+    SystemDefinition,
+    SystemMeta,
+    SystemReads,
+    SystemEmitters,
+    SystemRunContext,
+    ScheduledSystemInfo,
+    EventFlowIssue,
+    ParallelWave,
+} from './core/defineSystem';
+
+// ── Microkernel App & Dynamic Plugins ──
+export * from './app';
 
 // ── Math & Utils ──
 export { Vec2 } from './math/Vec2';

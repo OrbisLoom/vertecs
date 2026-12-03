@@ -138,8 +138,9 @@ saves.save();
 
 ```bash
 npm install
-npm run typecheck   # 严格 TypeScript 类型检查
+npm run typecheck   # 严格 TypeScript 类型检查（含 TSX 单测）
 npm test            # 引擎独立 Vitest 单测
+npm run bench       # 核心 ECS / TSX / 事件树 / 插件热插拔性能基准
 npm run check       # 串联执行 typecheck 与 test
 ```
 

@@ -70,6 +70,9 @@ export class FixedTimestep {
         // 3. 渲染 + 清理段 —— 每帧一次。
         world.updatePhases(frameDt, SystemPhase.PRE_RENDER, SystemPhase.CLEANUP);
 
+        // 4. 清空本帧单帧事件队列（保证本帧内 sim -> render 均可读，跨帧不重复读）。
+        world.events.flushFrame();
+
         return {
             simSteps: steps,
             alpha: this.fixedDt > 0 ? this.acc / this.fixedDt : 0,

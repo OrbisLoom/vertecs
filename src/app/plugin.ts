@@ -1,0 +1,208 @@
+import type { World } from '../core/World';
+import type { Entity } from '../core/Entity';
+import type { ResourceKey } from '../core/Resources';
+import type { CommandBus, CommandDef } from '../core/CommandBus';
+import type { EventBus, EventChannel, EventRecord } from '../core/EventBus';
+import type { SystemConfig, SystemDefinition } from '../core/defineSystem';
+import type { BlueprintNode, MountedEntity, SpawnOptions } from '../jsx';
+import type { ExtensionPoint } from './ExtensionPoint';
+
+const PLUGIN_GROUP = Symbol.for('vertecs.app.pluginGroup');
+
+/**
+ * Unified registration API shared identically by Tier-1 `game` and Tier-2 `plugin(ctx)`.
+ * Learning Tier-1 `game.*` automatically teaches Tier-2 plugin authoring with zero new vocabulary.
+ */
+export interface PluginScope {
+    readonly world: World;
+    readonly events: EventBus;
+    readonly commands: CommandBus;
+
+    /** Register a declarative System (by pre-built `SystemDefinition` or inline `(name, config)`) */
+    system<
+        R extends Record<string, EventChannel<any>> = Record<string, never>,
+        E extends Record<string, EventChannel<any>> = Record<string, never>,
+    >(definition: SystemDefinition<R, E>): this;
+    system<
+        R extends Record<string, EventChannel<any>> = Record<string, never>,
+        E extends Record<string, EventChannel<any>> = Record<string, never>,
+    >(name: string, config: Omit<SystemConfig<R, E>, 'name'>): this;
+
+    /** Spawn a single `<entity>` TSX blueprint (auto-cleaned on plugin `unuse`) */
+    spawn(blueprint: BlueprintNode, options?: SpawnOptions): Entity;
+    /** Spawn a `<>Fragment</>` / array of `<entity>` blueprints */
+    spawnAll(blueprint: BlueprintNode, options?: SpawnOptions): Entity[];
+    /** Mount a reactive `<entity>` tree with incremental `.update(next)` */
+    mount(blueprint: BlueprintNode, options?: SpawnOptions): MountedEntity;
+
+    /** Subscribe a read-only observer on an `ev.*` event channel (auto-disposed on `unuse`) */
+    on<P extends object>(
+        channel: EventChannel<P>,
+        listener: (payload: Readonly<P>, record: EventRecord<P>) => void,
+    ): () => void;
+
+    /** Register a schema-validated command on `CommandBus` (auto-unregistered on `unuse`) */
+    command<A>(def: CommandDef<A>): this;
+
+    /** Provide or replace a typed service resource (`ResourceKey`) */
+    provide<T>(key: ResourceKey<T>, value: T): this;
+    /** Read a required service resource (throws a clear error if missing) */
+    require<T>(key: ResourceKey<T>): T;
+    /** Read an optional service resource */
+    get<T>(key: ResourceKey<T>): T | undefined;
+
+    /** Register a rule into a composable `ExtensionPoint<F>` (auto-retracted on `unuse`) */
+    extend<F>(point: ExtensionPoint<F>, fn: F): () => void;
+
+    /** Register a custom cleanup callback invoked when this plugin is uninstalled or game is destroyed */
+    onDispose(fn: () => void): this;
+}
+
+export interface PluginContext extends PluginScope {
+    readonly pluginId: string;
+}
+
+export interface Plugin {
+    readonly id: string;
+    /** Plugin IDs that must already be installed before this plugin can be used */
+    readonly requires?: readonly string[];
+    setup(ctx: PluginContext): void;
+}
+
+export interface PluginSpec {
+    readonly id: string;
+    readonly requires?: readonly string[];
+    setup(ctx: PluginContext): void;
+}
+
+/**
+ * Define a dynamically installable & uninstallable Vertecs plugin.
+ *
+ * - Shorthand: `definePlugin('combat', (ctx) => { ... })`
+ * - With dependencies: `definePlugin({ id: 'combat', requires: ['core'], setup(ctx) { ... } })`
+ */
+export function definePlugin(id: string, setup: (ctx: PluginContext) => void): Plugin;
+export function definePlugin(spec: PluginSpec): Plugin;
+export function definePlugin(
+    idOrSpec: string | PluginSpec,
+    setup?: (ctx: PluginContext) => void,
+): Plugin {
+    if (typeof idOrSpec === 'string') {
+        if (!setup) throw new Error(`[Vertecs] definePlugin("${idOrSpec}") requires a setup function.`);
+        return { id: idOrSpec, setup };
+    }
+    return {
+        id: idOrSpec.id,
+        requires: idOrSpec.requires,
+        setup: idOrSpec.setup,
+    };
+}
+
+/** Factory entry inside a configurable `PluginGroup` */
+export type PluginGroupEntry<C = any> = {
+    readonly id: string;
+    readonly create: (config: C) => Plugin;
+    readonly defaultConfig?: C;
+};
+
+/**
+ * Composable bundle of plugins (e.g. `DefaultPlugins`) supporting `.configure()`, `.without()`, and `.with()`.
+ */
+export interface PluginGroup<ConfigMap extends Record<string, any> = Record<string, any>> {
+    readonly [PLUGIN_GROUP]: true;
+    readonly name: string;
+    /** Return a new group with updated configuration overrides for named plugins */
+    configure(overrides: { [K in keyof ConfigMap]?: Partial<ConfigMap[K]> }): PluginGroup<ConfigMap>;
+    /** Return a new group with specific plugin IDs excluded */
+    without(...ids: string[]): PluginGroup<ConfigMap>;
+    /** Return a new group appending (or replacing by ID) additional plugins */
+    with(...plugins: Plugin[]): PluginGroup<ConfigMap>;
+    /** Materialize concrete Plugin instances in install order */
+    build(): Plugin[];
+}
+
+export function isPluginGroup(value: unknown): value is PluginGroup {
+    return typeof value === 'object' && value !== null && (value as Record<symbol, unknown>)[PLUGIN_GROUP] === true;
+}
+
+interface GroupState {
+    readonly name: string;
+    readonly entries: readonly PluginGroupEntry[];
+    readonly configs: Record<string, Record<string, unknown>>;
+    readonly disabled: ReadonlySet<string>;
+    readonly extras: readonly Plugin[];
+}
+
+function makePluginGroup<ConfigMap extends Record<string, any>>(state: GroupState): PluginGroup<ConfigMap> {
+    return {
+        [PLUGIN_GROUP]: true,
+        name: state.name,
+        configure(overrides) {
+            const nextConfigs: Record<string, Record<string, unknown>> = { ...state.configs };
+            for (const [k, v] of Object.entries(overrides)) {
+                if (!v) continue;
+                nextConfigs[k] = { ...(nextConfigs[k] ?? {}), ...(v as Record<string, unknown>) };
+            }
+            return makePluginGroup<ConfigMap>({ ...state, configs: nextConfigs });
+        },
+        without(...ids) {
+            const nextDisabled = new Set(state.disabled);
+            for (const id of ids) nextDisabled.add(id);
+            return makePluginGroup<ConfigMap>({ ...state, disabled: nextDisabled });
+        },
+        with(...plugins) {
+            const replaceIds = new Set(plugins.map((p) => p.id));
+            const filteredExtras = state.extras.filter((p) => !replaceIds.has(p.id));
+            const nextDisabled = new Set(state.disabled);
+            for (const id of replaceIds) nextDisabled.delete(id);
+            return makePluginGroup<ConfigMap>({
+                ...state,
+                disabled: nextDisabled,
+                extras: [...filteredExtras, ...plugins],
+            });
+        },
+        build() {
+            const extraById = new Map<string, Plugin>();
+            for (const p of state.extras) extraById.set(p.id, p);
+
+            const out: Plugin[] = [];
+            const emitted = new Set<string>();
+
+            for (const entry of state.entries) {
+                if (state.disabled.has(entry.id)) continue;
+                if (extraById.has(entry.id)) {
+                    out.push(extraById.get(entry.id)!);
+                } else {
+                    const mergedCfg = {
+                        ...(entry.defaultConfig ?? {}),
+                        ...(state.configs[entry.id] ?? {}),
+                    };
+                    out.push(entry.create(mergedCfg));
+                }
+                emitted.add(entry.id);
+            }
+            for (const p of state.extras) {
+                if (!emitted.has(p.id) && !state.disabled.has(p.id)) {
+                    out.push(p);
+                }
+            }
+            return out;
+        },
+    };
+}
+
+/**
+ * Create a configurable, diff-composable `PluginGroup` (like `DefaultPlugins`).
+ */
+export function definePluginGroup<ConfigMap extends Record<string, any> = Record<string, any>>(
+    name: string,
+    entries: readonly PluginGroupEntry[],
+): PluginGroup<ConfigMap> {
+    return makePluginGroup<ConfigMap>({
+        name,
+        entries,
+        configs: {},
+        disabled: new Set(),
+        extras: [],
+    });
+}

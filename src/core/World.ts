@@ -2,14 +2,27 @@ import { Component } from './Component';
 import { Entity } from './Entity';
 import { System } from './System';
 import type { ComponentClass, EntityId, SystemPhase } from './types';
-import { EventEmitter } from '../utils/EventEmitter';
+import { EventBus } from './EventBus';
 import { IdGenerator } from '../utils/IdGenerator';
 import type { ResourceKey } from './Resources';
+import {
+    DeclaredSystem,
+    analyzeEventFlow,
+    buildParallelWaves,
+    formatEventFlow,
+    inferRealm,
+    isSystemDefinition,
+    type EventFlowIssue,
+    type ParallelWave,
+    type ScheduledSystemInfo,
+    type SystemDefinition,
+} from './defineSystem';
 
 interface SystemEntry {
     system: System;
     phase: SystemPhase;
     priority: number;
+    owner: string;
 }
 
 /**
@@ -21,7 +34,7 @@ interface SystemEntry {
  * 世界级单例（时钟、命令总线、星球、渲染器……）放在 resources 里（见 Resources.ts）。
  */
 export class World {
-    readonly events = new EventEmitter();
+    readonly events = new EventBus();
 
     // ── 实体管理 ──
     private idGen = new IdGenerator();
@@ -170,15 +183,28 @@ export class World {
     // ── 系统管理 API ──
 
     /**
-     * 注册系统
+     * 注册系统（兼容传统 `System` 实例与 `defineSystem(...)` 声明式定义）
      *
-     * @param system 系统实例
-     * @param phase 执行阶段
+     * @param systemOrDef 系统实例或 `SystemDefinition`
+     * @param phase 执行阶段（对 `DeclaredSystem` / `SystemDefinition` 可省略，默认读自声明）
      * @param priority 同阶段内的优先级（数字越小越先执行），默认 0
+     * @param owner 所属插件 ID（供 `removeSystemsByOwner` 批量卸载）
      */
-    addSystem(system: System, phase: SystemPhase, priority: number = 0): this {
+    addSystem(
+        systemOrDef: System | SystemDefinition<any, any>,
+        phase?: SystemPhase,
+        priority?: number,
+        owner: string = '',
+    ): this {
+        const system = isSystemDefinition(systemOrDef) ? systemOrDef.create() : systemOrDef;
+        const meta = system instanceof DeclaredSystem ? system.meta : undefined;
+        const resolvedPhase = phase ?? meta?.phase;
+        if (resolvedPhase === undefined) {
+            throw new Error('[World] addSystem() requires a SystemPhase for class-based System instances.');
+        }
+        const resolvedPriority = priority ?? meta?.priority ?? 0;
         system._setWorld(this);
-        this.systems.push({ system, phase, priority });
+        this.systems.push({ system, phase: resolvedPhase, priority: resolvedPriority, owner });
         this.systemsDirty = true;
         system.init();
         return this;
@@ -193,10 +219,71 @@ export class World {
         return this;
     }
 
+    /** 卸载指定插件 owner 注册的全部系统 */
+    removeSystemsByOwner(owner: string): this {
+        if (!owner) return this;
+        for (let i = this.systems.length - 1; i >= 0; i--) {
+            if (this.systems[i].owner === owner) {
+                this.systems[i].system.destroy();
+                this.systems.splice(i, 1);
+            }
+        }
+        return this;
+    }
+
+    /** 当前已注册系统数量 */
+    get systemCount(): number {
+        return this.systems.length;
+    }
+
     /** 获取指定类型的系统实例 */
     getSystem<T extends System>(cls: new (...args: any[]) => T): T | undefined {
         const entry = this.systems.find((s) => s.system instanceof cls);
         return entry?.system as T | undefined;
+    }
+
+    /** 列出按执行顺序排好序的系统元信息（供诊断与并行波次规划用） */
+    inspectSystems(): ScheduledSystemInfo[] {
+        this.ensureSorted();
+        return this.systems.map((entry) => {
+            if (entry.system instanceof DeclaredSystem) {
+                const m = entry.system.meta;
+                return {
+                    name: m.name,
+                    phase: entry.phase,
+                    priority: entry.priority,
+                    realm: m.realm,
+                    owner: entry.owner,
+                    access: m.access,
+                    readPaths: m.readPaths,
+                    emitPaths: m.emitPaths,
+                };
+            }
+            return {
+                name: entry.system.constructor.name || 'AnonymousSystem',
+                phase: entry.phase,
+                priority: entry.priority,
+                realm: inferRealm(entry.phase),
+                owner: entry.owner,
+                readPaths: [],
+                emitPaths: [],
+            };
+        });
+    }
+
+    /** 静态检测「先读后发」阶段顺序错误与 `realm` 越界 */
+    checkEventFlow(): EventFlowIssue[] {
+        return analyzeEventFlow(this.inspectSystems());
+    }
+
+    /** 按 `access` 与 `reads/emits` 自动划分无写冲突的并行执行波次 */
+    planParallelWaves(): ParallelWave[] {
+        return buildParallelWaves(this.inspectSystems());
+    }
+
+    /** 输出人类与 AI 可读的 System -> Event -> System 通信拓扑 */
+    describeEventFlow(): string {
+        return formatEventFlow(this.inspectSystems());
     }
 
     // ── 帧更新 ──
@@ -207,6 +294,7 @@ export class World {
      * 1. 排序系统（如有变动）
      * 2. 按顺序调用每个系统的 update(dt)
      * 3. 处理延迟销毁队列
+     * 4. 清空本帧事件队列
      */
     update(dt: number): void {
         this.ensureSorted();
@@ -214,6 +302,7 @@ export class World {
             entry.system.update(dt);
         }
         this.flushDestroy();
+        this.events.flushFrame();
     }
 
     /**
@@ -272,6 +361,8 @@ export class World {
         this.pendingDestroy.length = 0;
         this.resources.clear();
         this.events.removeAllListeners();
+        this.events.flushFrame();
+        this.events.clearHistory();
         this.idGen.reset();
     }
 }

@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Progressive microkernel & dynamic plugin architecture (`src/app/`): `createGame()`, `definePlugin()` (`requires` validation + leak-free `unuse()`), `definePluginGroup()` (`.configure().without().with()`), and composable `ExtensionPoint<F>`.
+- Declarative event tree & single-frame immutable `EventBus` (`src/core/EventBus.ts`): `createEvents()` / `event().sub()` automatic payload inheritance, O(1) ring history & `dump()` causal tracing, zero-allocation frame queues, and 100% backward compatibility with legacy string `EventEmitter`.
+- Self-documenting `defineSystem()` contract (`src/core/defineSystem.ts`): readable phase names, compile-time restricted `reads` / `emits`, `when: 'hasEvents'` empty-frame fast-path, `world.checkEventFlow()`, and `world.planParallelWaves()` DAG wave planner.
+- Zero-dependency performance benchmark suite (`npm run bench` -> `bench/core.bench.tsx`).
 - Zero-dependency declarative EC TSX runtime (`vertecs/jsx-runtime` & `vertecs/jsx-dev-runtime`): `<entity>`, typed `component()` / `components()` catalog (`c.*`), hybrid `<ComponentClass />` support, `spawn()`, `spawnAll()`, and keyed incremental `mountEntity()` reconciliation with compile-time E vs C guards.
 - Official **Vertecs** brand identity (`assets/logo.svg`, light/dark README banners, and `1280x640` GitHub social preview).
 - Open-source community files (`LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, bilingual READMEs) and GitHub Actions CI + Issue/PR templates.
