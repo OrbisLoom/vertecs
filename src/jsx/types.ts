@@ -1,6 +1,7 @@
 import type { Component } from '../core/Component';
 import type { Entity } from '../core/Entity';
 import type { ComponentClass } from '../core/types';
+import type { UINodeDef } from '../ui/UIDef';
 
 /** Brand symbol attached to ComponentTag functions created by component() / components() */
 export const COMPONENT_TAG = Symbol.for('vertecs.jsx.componentTag');
@@ -39,15 +40,14 @@ export interface EntityBlueprint {
 
 /** Allowed children inside `<entity>` or `<>Fragment</>` */
 export type BlueprintChild =
-    | EntityBlueprint
-    | ComponentBlueprint
+    | BlueprintNode
     | readonly BlueprintChild[]
     | boolean
     | null
     | undefined;
 
-/** Any valid node returned by a TSX expression in Vertecs */
-export type BlueprintNode = EntityBlueprint | ComponentBlueprint | readonly BlueprintChild[];
+/** Any valid node returned by a TSX expression in Vertecs (EC blueprints or UI node trees) */
+export type BlueprintNode = EntityBlueprint | ComponentBlueprint | UINodeDef | readonly BlueprintChild[];
 
 /** Props accepted by the intrinsic `<entity>` tag */
 export interface EntityProps {

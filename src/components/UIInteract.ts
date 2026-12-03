@@ -1,22 +1,34 @@
 import { Component } from '../core/Component';
+import type { Entity } from '../core/Entity';
 
 export type InteractState = 'normal' | 'hover' | 'pressed' | 'disabled';
+
+export type UIEventKind = 'onClick' | 'onPress' | 'onRelease' | 'onHover' | 'onLeave';
+
+export interface UIEventPayload {
+    entity: Entity;
+    kind: UIEventKind;
+}
+
+/** Supports both legacy serializable event names and ergonomic direct TSX callbacks */
+export type UIEventHandler = string | ((payload: UIEventPayload) => void);
 
 /**
  * 交互行为
  *
- * 事件使用字符串名而不是函数引用——可序列化、一事件多订阅。
- * UIInputSystem 命中时通过 world.events.emit(eventName, { entity, kind }) 派发。
+ * 支持两种处理器：
+ * - 字符串事件名（通过 world.events.emit(eventName, payload) 派发，可序列化/多订阅）
+ * - 直接回调函数（给 TSX 声明式 UI 零样板绑定）
  */
 export class UIInteractComponent extends Component {
     state: InteractState = 'normal';
     enabled: boolean;
 
-    onClick: string | null;
-    onHover: string | null;
-    onLeave: string | null;
-    onPress: string | null;
-    onRelease: string | null;
+    onClick: UIEventHandler | null;
+    onHover: UIEventHandler | null;
+    onLeave: UIEventHandler | null;
+    onPress: UIEventHandler | null;
+    onRelease: UIEventHandler | null;
 
     /** 阻止向父节点冒泡 */
     stopPropagation: boolean;
@@ -26,11 +38,11 @@ export class UIInteractComponent extends Component {
 
     constructor(options: {
         enabled?: boolean;
-        onClick?: string;
-        onHover?: string;
-        onLeave?: string;
-        onPress?: string;
-        onRelease?: string;
+        onClick?: UIEventHandler;
+        onHover?: UIEventHandler;
+        onLeave?: UIEventHandler;
+        onPress?: UIEventHandler;
+        onRelease?: UIEventHandler;
         stopPropagation?: boolean;
         focusable?: boolean;
     } = {}) {

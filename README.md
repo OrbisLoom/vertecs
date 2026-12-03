@@ -31,7 +31,10 @@ It depends solely on **`three`** at runtime, carries **zero game-domain coupling
 ## Highlights
 
 - **Deterministic Phased ECS** — `World`, `Entity`, `Component`, `System`, typed `ResourceKey`, and a 3-band `FixedTimestep` loop (`INPUT` -> fixed 60Hz `PRE_PHYSICS..POST_PHYSICS` -> `PRE_RENDER..CLEANUP`).
-- **Zero-Dependency EC TSX (`jsxImportSource: "vertecs"`)** — Declaratively compose `<entity>` prefabs, `<c.Component />` catalogs, conditional components, mixins, and keyed incremental `mountEntity().update()` with compile-time E vs C safety and zero React/Hooks overhead.
+- **Progressive Microkernel & Hot-Swappable Plugins** — Unified `createGame()` + `definePlugin()` API, `PluginGroup.configure().without().with()`, composable `ExtensionPoint<F>`, and leak-free `unuse()`.
+- **Typed Event Trees & Self-Documenting Systems** — `createEvents()` / `event().sub()` automatic payload inheritance, single-frame `EventBus` with `history` & `dump()`, `defineSystem()` with compile-time `reads`/`emits`, `checkEventFlow()`, and `planParallelWaves()`.
+- **Zero-Dependency EC & UI TSX (`jsxImportSource: "vertecs"`)** — Declaratively compose `<entity>` / `<c.* />` prefabs AND `<panel>/<hbox>/<vbox>/<text>/<image>/<button>` HUDs with `onClick={fn}` callbacks and incremental `mountEntity()` / `mountUI()` patching (zero React/Hooks overhead).
+- **Pluggable `RenderPipeline` & CPU/GPU Thread Separation** — 5-slot `RenderPipeline` Pass Graph (`shadow → opaque → transparent → postProcess → uiOverlay`), contiguous `SoATable` (`ArrayBuffer`/`SharedArrayBuffer`, **27×** faster on 10k bodies), `Inline`/`Transfer`/`SharedMemory` `FrameTransport`, and `SimRunner`/`RenderBridge`.
 - **Command-Driven Mutations** — Schema-validated `CommandBus` (`{ source, op, args }`) with access levels (`play | debug | system`), actor resolution, and replayable `CommandLog` events.
 - **Stylized 3D Renderer (`renderer/style-b`)** — Cel-shaded lighting, smooth-normal `ink-hull` outlines, `SkyDome`, WebWorker terrain/8SSEDT baking, `FarTrees` impostors, occluder dithering, weather precipitation, and `StyleRenderOrigin` large-world rebasing.
 - **Planetary World Primitives** — Procedural spherical `PlanetWorld` (climate, rivers, islands, reefs, lithology, binary `riverNetCodec`), `ExploreMap` fog-of-war grid, and A* `gridPath`.

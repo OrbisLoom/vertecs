@@ -1,10 +1,12 @@
 import type { UIEdges, UISize } from '../components/UINode';
 import type { FlexDirection, FlexJustify, FlexAlign } from '../components/UILayout';
 import type { Anchor } from '../components/UIAnchor';
+import type { UIEventHandler } from '../components/UIInteract';
 import type { UIStyleRegistry, DeepPartial } from './StyleRegistry';
 
 /** 基础节点定义字段（所有 UI 类型共享） */
 interface UINodeDefBase {
+    key?: string | number;
     id?: string;
     width?: UISize;
     height?: UISize;
@@ -22,11 +24,11 @@ interface UINodeDefBase {
     max?: { w?: number; h?: number };
     /** 滚动容器（doc 59 M5 F1）：沿这条轴内容可超出、拖动 / 滚轮滚、超出部分裁掉；一般配 max 用 */
     scroll?: 'x' | 'y';
-    onClick?: string;
-    onPress?: string;
-    onRelease?: string;
-    onHover?: string;
-    onLeave?: string;
+    onClick?: UIEventHandler;
+    onPress?: UIEventHandler;
+    onRelease?: UIEventHandler;
+    onHover?: UIEventHandler;
+    onLeave?: UIEventHandler;
 
     /** Flex 容器参数（panel/hbox/vbox 会被转成 UILayoutComponent） */
     layout?: {

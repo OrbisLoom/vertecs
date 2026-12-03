@@ -8,7 +8,6 @@ import { shallowEqualProps } from './component';
 import {
     isComponentBlueprint,
     isEntityBlueprint,
-    type BlueprintChild,
     type BlueprintNode,
     type ComponentBlueprint,
     type EntityBlueprint,
@@ -115,7 +114,7 @@ function assertEntityBlueprint(node: unknown, fnName: string): EntityBlueprint {
     throw new Error(`[Vertecs JSX] ${fnName}() expects an <entity> blueprint.`);
 }
 
-function collectEntityBlueprints(input: BlueprintChild, out: EntityBlueprint[]): void {
+function collectEntityBlueprints(input: unknown, out: EntityBlueprint[]): void {
     if (input === null || input === undefined || typeof input === 'boolean') return;
     if (Array.isArray(input)) {
         for (const item of input) collectEntityBlueprints(item, out);

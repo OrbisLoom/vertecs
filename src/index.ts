@@ -41,6 +41,9 @@ export type {
 
 // ── Microkernel App & Dynamic Plugins ──
 export * from './app';
+export { SoATable, defineSoATable } from './core/SoATable';
+export type { SoAFieldType, SoASchema, SoAColumns, SoARowInput, SoATableOptions } from './core/SoATable';
+export * from './runtime';
 
 // ── Math & Utils ──
 export { Vec2 } from './math/Vec2';
@@ -82,13 +85,23 @@ export { getCachedRect, invalidateCachedRect } from './input/viewport';
 export { AudioService } from './audio/AudioService';
 export { UIManager } from './ui/UIManager';
 export { buildUI, destroyUI, findUI } from './ui/builder';
+export { mountUI, patchUI } from './ui/reconcile';
+export type { MountedUI } from './ui/reconcile';
+export { isUINodeDef, normalizeEdges } from './ui/jsx';
+export type { UIPanelJsxProps, UITextJsxProps, UIImageJsxProps, UIButtonJsxProps, UIChild, UIEdgesInput } from './ui/jsx';
+export { UINodeComponent } from './components/UINode';
+export { UITextComponent } from './components/UIText';
+export { UIInteractComponent } from './components/UIInteract';
+export type { UIEventHandler, UIEventKind, UIEventPayload } from './components/UIInteract';
 export { layoutTree, measure as measureUI } from './ui/layout';
 export type { LayoutNode, Box as UIBox, Size as UILayoutSize, Anchor9 } from './ui/layout';
 
 // ── Renderer & Runtime3D ──
+export * from './renderer/stage';
 export * from './renderer/three2d';
 export * from './renderer/overlayGlsl';
 export * from './runtime3d/presentation';
+export * from './runtime3d/assets';
 export { createStyleConfig, createStyleRenderContext } from './renderer/style-b/context';
 export type { StyleConfig, StyleRenderContext } from './renderer/style-b/context';
 

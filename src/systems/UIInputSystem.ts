@@ -1,6 +1,11 @@
 import { System } from '../core/System';
 import { UINodeComponent } from '../components/UINode';
-import { UIInteractComponent } from '../components/UIInteract';
+import {
+    UIInteractComponent,
+    type UIEventHandler,
+    type UIEventKind,
+    type UIEventPayload,
+} from '../components/UIInteract';
 import type { Entity } from '../core/Entity';
 import type { EntityId } from '../core/types';
 import type { UIInputSource } from '../input/UIInputSource';
@@ -10,12 +15,7 @@ import { invalidateLayout } from '../ui/invalidate';
 /** 按下后沿滚动轴移动超过这么多设计像素 = 拖动滚动（取消这次按下，松开不算点击） */
 const DRAG_SCROLL = 4;
 
-export type UIEventKind = 'onClick' | 'onPress' | 'onRelease' | 'onHover' | 'onLeave';
-
-export interface UIEventPayload {
-    entity: Entity;
-    kind: UIEventKind;
-}
+export type { UIEventKind, UIEventPayload, UIEventHandler };
 
 /**
  * UI 输入系统
@@ -55,9 +55,7 @@ export class UIInputSystem extends System {
                 const oldInt = old?.getComponent(UIInteractComponent);
                 if (old && oldInt && oldInt.enabled) {
                     oldInt.state = 'normal';
-                    if (oldInt.onLeave) {
-                        this.world.events.emit(oldInt.onLeave, { entity: old, kind: 'onLeave' } as UIEventPayload);
-                    }
+                    this.fire(oldInt.onLeave, old, 'onLeave');
                 }
             }
             if (hit) {
@@ -65,9 +63,7 @@ export class UIInputSystem extends System {
                 if (curInt && curInt.enabled) {
                     curInt.state =
                         this.source.mousePressed && hit.id === this.pressedId ? 'pressed' : 'hover';
-                    if (curInt.onHover) {
-                        this.world.events.emit(curInt.onHover, { entity: hit, kind: 'onHover' } as UIEventPayload);
-                    }
+                    this.fire(curInt.onHover, hit, 'onHover');
                 }
             }
             this.hoveredId = hitId;
@@ -142,16 +138,23 @@ export class UIInputSystem extends System {
         if (d.on) setScroll(d.id, n.scroll === 'x' ? d.sx + dx : d.sx, n.scroll === 'y' ? d.sy + dy : d.sy);
     }
 
+    private fire(handler: UIEventHandler | null, entity: Entity, kind: UIEventKind): void {
+        if (!handler) return;
+        const payload: UIEventPayload = { entity, kind };
+        if (typeof handler === 'function') {
+            handler(payload);
+        } else {
+            this.world.events.emit(handler, payload);
+        }
+    }
+
     /** 沿 parentId 冒泡派发，遇 stopPropagation 则停 */
     private dispatchBubble(leaf: Entity, kind: UIEventKind): void {
         let cursor: Entity | null = leaf;
         while (cursor) {
             const interact = cursor.getComponent(UIInteractComponent);
             if (interact && interact.enabled) {
-                const eventName = interact[kind];
-                if (eventName) {
-                    this.world.events.emit(eventName, { entity: cursor, kind } as UIEventPayload);
-                }
+                this.fire(interact[kind], cursor, kind);
                 if (interact.stopPropagation) return;
             }
             const nodeComp: UINodeComponent | undefined = cursor.getComponent(UINodeComponent);

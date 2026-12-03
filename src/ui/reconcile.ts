@@ -1,0 +1,407 @@
+import type { Entity } from '../core/Entity';
+import type { EntityId } from '../core/types';
+import { UINodeComponent } from '../components/UINode';
+import { UIAnchorComponent } from '../components/UIAnchor';
+import { UILayoutComponent } from '../components/UILayout';
+import { UIStyleComponent } from '../components/UIStyle';
+import { UITextComponent } from '../components/UIText';
+import { UIImageComponent } from '../components/UIImage';
+import { UIButtonComponent } from '../components/UIButton';
+import { UIInteractComponent } from '../components/UIInteract';
+import { invalidateLayout, invalidateMeasure } from './invalidate';
+import { replaceChild, setButtonLabel, setNodeMax, setNodeSize, setNodeVisible } from './mutate';
+import { buildUI, destroyUI } from './builder';
+import { isUINodeDef } from './jsx';
+import type { BlueprintNode } from '../jsx/types';
+import type { UIManager } from './UIManager';
+import type { UIButtonDef, UIImageDef, UINodeDef, UIPanelDef, UITextDef } from './UIDef';
+
+export interface MountedUI {
+    readonly root: Entity;
+    /** Incrementally patch the mounted UI tree, preserving scroll offsets and hover/press states */
+    update(next: UINodeDef | BlueprintNode): Entity;
+    /** Destroy the mounted UI tree */
+    destroy(): void;
+}
+
+function assertUINodeDef(node: unknown, fnName: string): UINodeDef {
+    if (isUINodeDef(node)) return node;
+    throw new Error(`[Vertecs UI] ${fnName}() expects a UI element (<panel>/<hbox>/<vbox>/<text>/<image>/<button>).`);
+}
+
+function sameEdges(
+    a: { top?: number; right?: number; bottom?: number; left?: number } | undefined,
+    b: { top?: number; right?: number; bottom?: number; left?: number } | undefined,
+): boolean {
+    return (
+        (a?.top ?? 0) === (b?.top ?? 0) &&
+        (a?.right ?? 0) === (b?.right ?? 0) &&
+        (a?.bottom ?? 0) === (b?.bottom ?? 0) &&
+        (a?.left ?? 0) === (b?.left ?? 0)
+    );
+}
+
+function sameJson(a: unknown, b: unknown): boolean {
+    if (a === b) return true;
+    if (!a || !b) return false;
+    return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function defaultPanelTheme(def: UIPanelDef): string {
+    return def.theme ?? (def.type === 'panel' ? 'default' : 'container');
+}
+
+function hasInteractDef(def: UINodeDef): boolean {
+    return (
+        def.type === 'button' ||
+        !!def.onClick ||
+        !!def.onPress ||
+        !!def.onRelease ||
+        !!def.onHover ||
+        !!def.onLeave
+    );
+}
+
+/**
+ * Incrementally reconcile an existing UI Entity against `(prev, next)` `UINodeDef`.
+ *
+ * - Reuses entities when `type`, `id`, and `key` match, keeping `scrollX/scrollY` and `UIInteract.state` intact!
+ * - Only triggers `invalidateMeasure` / `invalidateLayout` / `_contentDirty` on actual prop changes.
+ * - Matches children by `key ?? id` (keyed) or position (unkeyed).
+ */
+export function patchUI(
+    ui: UIManager,
+    entity: Entity,
+    prev: UINodeDef,
+    next: UINodeDef,
+): Entity {
+    const w = ui.world;
+
+    // Type, explicit id, or key changed -> replace subtree in place
+    if (prev.type !== next.type || prev.id !== next.id || prev.key !== next.key) {
+        const node = entity.getComponent(UINodeComponent);
+        if (node?.parentId != null) {
+            return replaceChild(ui, node.parentId, entity, next);
+        }
+        ui.destroy(entity);
+        return ui.create(next, null);
+    }
+
+    const node = entity.getComponent(UINodeComponent);
+    if (!node) return entity;
+
+    // 1. UINode layout & visibility fields
+    const nextW = next.width ?? 'auto';
+    const nextH = next.height ?? 'auto';
+    if (node.width !== nextW || node.height !== nextH) {
+        setNodeSize(w, entity, nextW, nextH);
+    }
+
+    if ((prev.padding !== undefined) !== (next.padding !== undefined) || !sameEdges(prev.padding, next.padding)) {
+        node.padding.top = next.padding?.top ?? 0;
+        node.padding.right = next.padding?.right ?? 0;
+        node.padding.bottom = next.padding?.bottom ?? 0;
+        node.padding.left = next.padding?.left ?? 0;
+        node._paddingExplicit = next.padding !== undefined;
+        invalidateMeasure(w, entity.id, 'patch-padding');
+    }
+
+    if (!sameEdges(prev.margin, next.margin)) {
+        node.margin.top = next.margin?.top ?? 0;
+        node.margin.right = next.margin?.right ?? 0;
+        node.margin.bottom = next.margin?.bottom ?? 0;
+        node.margin.left = next.margin?.left ?? 0;
+        invalidateMeasure(w, entity.id, 'patch-margin');
+    }
+
+    const nextMax = next.max ?? null;
+    if ((node.max?.w ?? undefined) !== (nextMax?.w ?? undefined) || (node.max?.h ?? undefined) !== (nextMax?.h ?? undefined)) {
+        setNodeMax(w, entity, nextMax);
+    }
+
+    const nextVisible = next.visible ?? true;
+    if (node.visible !== nextVisible) {
+        setNodeVisible(w, entity, nextVisible);
+    }
+
+    const nextAlpha = next.alpha ?? 1;
+    if (node.alpha !== nextAlpha) {
+        node.alpha = nextAlpha;
+    }
+
+    const nextInteractive = next.interactive ?? hasInteractDef(next);
+    if (node.interactive !== nextInteractive) {
+        node.interactive = nextInteractive;
+    }
+
+    if (node.blocksInput !== next.blocksInput) {
+        node.blocksInput = next.blocksInput;
+    }
+
+    const nextScroll = next.scroll ?? null;
+    if (node.scroll !== nextScroll) {
+        node.scroll = nextScroll;
+        invalidateLayout(w, entity.id, 'patch-scroll');
+    }
+
+    // 2. Anchor
+    if (next.anchor) {
+        let a = entity.getComponent(UIAnchorComponent);
+        if (!a) {
+            a = new UIAnchorComponent({
+                anchor: next.anchor.anchor,
+                offsetX: next.anchor.offsetX,
+                offsetY: next.anchor.offsetY,
+            });
+            entity.addComponent(a);
+            invalidateLayout(w, entity.id, 'patch-anchor-add');
+        } else {
+            const ox = next.anchor.offsetX ?? 0;
+            const oy = next.anchor.offsetY ?? 0;
+            if (a.anchor !== next.anchor.anchor || a.offsetX !== ox || a.offsetY !== oy) {
+                a.anchor = next.anchor.anchor;
+                a.offsetX = ox;
+                a.offsetY = oy;
+                invalidateLayout(w, entity.id, 'patch-anchor');
+            }
+        }
+    } else if (prev.anchor) {
+        entity.removeComponent(UIAnchorComponent);
+        invalidateLayout(w, entity.id, 'patch-anchor-remove');
+    }
+
+    // 3. Layout (panel / hbox / vbox / explicit)
+    const wantLayout =
+        next.layout !== undefined ||
+        next.type === 'hbox' ||
+        next.type === 'vbox' ||
+        (next.type === 'panel' && next.children && next.children.length > 0);
+    if (wantLayout) {
+        const dir = next.type === 'hbox' ? 'row' : next.type === 'vbox' ? 'column' : next.layout?.direction ?? 'row';
+        const just = next.layout?.justify ?? 'start';
+        const align = next.layout?.align ?? 'start';
+        const gap = next.layout?.gap ?? 0;
+        const wrap = next.layout?.wrap ?? false;
+        const crossGap = next.layout?.crossGap;
+        const layout = entity.getComponent(UILayoutComponent);
+        if (!layout) {
+            entity.addComponent(new UILayoutComponent({ direction: dir, justify: just, align, gap, wrap, crossGap }));
+            invalidateMeasure(w, entity.id, 'patch-layout-add');
+        } else if (
+            layout.direction !== dir ||
+            layout.justify !== just ||
+            layout.align !== align ||
+            layout.gap !== gap ||
+            layout.wrap !== wrap ||
+            layout.crossGap !== crossGap
+        ) {
+            layout.direction = dir;
+            layout.justify = just;
+            layout.align = align;
+            layout.gap = gap;
+            layout.wrap = wrap;
+            layout.crossGap = crossGap;
+            invalidateMeasure(w, entity.id, 'patch-layout');
+        }
+    }
+
+    // 4. Style (theme & inline)
+    if (next.type === 'panel' || next.type === 'hbox' || next.type === 'vbox' || next.type === 'text' || next.type === 'button') {
+        const style = entity.getComponent(UIStyleComponent);
+        if (style) {
+            const nextTheme =
+                next.type === 'panel' || next.type === 'hbox' || next.type === 'vbox'
+                    ? defaultPanelTheme(next as UIPanelDef)
+                    : (next.theme ?? 'default');
+            if (style.theme !== nextTheme) style.setTheme(nextTheme);
+            const prevInline = (prev as UIPanelDef | UITextDef | UIButtonDef).inline;
+            const nextInline = (next as UIPanelDef | UITextDef | UIButtonDef).inline;
+            if (!sameJson(prevInline, nextInline)) {
+                style.setInline((nextInline ?? null) as never);
+            }
+        }
+    }
+
+    // 5. Type-specific content
+    if (next.type === 'text') {
+        const t = entity.getComponent(UITextComponent);
+        if (t) {
+            if (next.runs) {
+                t.setRuns(next.runs);
+            } else if (next.textKey) {
+                const pText = prev as UITextDef;
+                if (pText.textKey !== next.textKey || !sameJson(pText.params, next.params)) {
+                    t.setTextKey(next.textKey, next.params);
+                }
+            } else {
+                t.setText(next.text ?? '');
+            }
+            const mw = next.maxWidth ?? 0;
+            if (t.maxWidth !== mw) t.setMaxWidth(mw);
+            const nextAlign = next.align ?? 'left';
+            if (t.align !== nextAlign) {
+                t.align = nextAlign;
+                t._contentDirty = true;
+            }
+            const nextRich = next.richText ?? false;
+            if (t.richText !== nextRich) {
+                t.richText = nextRich;
+                t._contentDirty = true;
+            }
+        }
+    } else if (next.type === 'image') {
+        const img = entity.getComponent(UIImageComponent);
+        if (img) {
+            const nImg = next as UIImageDef;
+            img.setTexture(nImg.textureKey, nImg.frame ?? null);
+            const nextTint = nImg.tint ?? 0xffffff;
+            if (img.tint !== nextTint) {
+                img.tint = nextTint;
+                img._dirty = true;
+            }
+        }
+    } else if (next.type === 'button') {
+        const btn = entity.getComponent(UIButtonComponent);
+        const nBtn = next as UIButtonDef;
+        if (btn) {
+            btn.hotkey = nBtn.hotkey ?? null;
+            if (nBtn.label !== undefined) {
+                if (btn.labelEntityId != null) {
+                    setButtonLabel(w, entity, nBtn.label);
+                } else {
+                    const labelEntity = buildUI(w, { type: 'text', text: nBtn.label, anchor: { anchor: 'CENTER' } }, entity.id, node.layer, node.zIndex);
+                    node.insertChild(labelEntity.id, 0);
+                    btn.labelEntityId = labelEntity.id;
+                }
+            } else if (nBtn.labelKey !== undefined && btn.labelEntityId != null) {
+                w.getEntity(btn.labelEntityId)?.getComponent(UITextComponent)?.setTextKey(nBtn.labelKey);
+            }
+        }
+    }
+
+    // 6. Interaction handlers (patched in place — preserves `state` = hover / pressed!)
+    const wantInteract = hasInteractDef(next);
+    let interact = entity.getComponent(UIInteractComponent);
+    if (wantInteract) {
+        if (!interact) {
+            interact = new UIInteractComponent({
+                onClick: next.onClick,
+                onPress: next.onPress,
+                onRelease: next.onRelease,
+                onHover: next.onHover,
+                onLeave: next.onLeave,
+                stopPropagation: true,
+            });
+            entity.addComponent(interact);
+        } else {
+            interact.onClick = next.onClick ?? null;
+            interact.onPress = next.onPress ?? null;
+            interact.onRelease = next.onRelease ?? null;
+            interact.onHover = next.onHover ?? null;
+            interact.onLeave = next.onLeave ?? null;
+        }
+    } else if (interact && next.type !== 'button') {
+        interact.onClick = null;
+        interact.onPress = null;
+        interact.onRelease = null;
+        interact.onHover = null;
+        interact.onLeave = null;
+    }
+
+    // 7. Reconcile children (exclude button's synthetic labelEntityId)
+    const labelId = next.type === 'button' ? entity.getComponent(UIButtonComponent)?.labelEntityId ?? null : null;
+    const prevDefs = prev.children ?? [];
+    const nextDefs = next.children ?? [];
+    if (prevDefs.length > 0 || nextDefs.length > 0) {
+        const oldIds = node.childrenIds.filter((cid) => cid !== labelId);
+        const keyedOld = new Map<string | number, { id: EntityId; def: UINodeDef }>();
+        const unkeyedOld: { id: EntityId; def: UINodeDef }[] = [];
+
+        for (let i = 0; i < prevDefs.length && i < oldIds.length; i++) {
+            const pDef = prevDefs[i];
+            const k = pDef.key ?? pDef.id;
+            if (k !== undefined) {
+                keyedOld.set(k, { id: oldIds[i], def: pDef });
+            } else {
+                unkeyedOld.push({ id: oldIds[i], def: pDef });
+            }
+        }
+
+        const usedIds = new Set<EntityId>();
+        const newOrderedIds: EntityId[] = [];
+        let unkeyedCursor = 0;
+
+        for (const nDef of nextDefs) {
+            const k = nDef.key ?? nDef.id;
+            let matched: { id: EntityId; def: UINodeDef } | undefined;
+            if (k !== undefined) {
+                matched = keyedOld.get(k);
+                if (matched) keyedOld.delete(k);
+            } else if (unkeyedCursor < unkeyedOld.length) {
+                matched = unkeyedOld[unkeyedCursor++];
+            }
+
+            if (matched) {
+                const oldEntity = w.getEntity(matched.id);
+                if (oldEntity && oldEntity.active) {
+                    usedIds.add(matched.id);
+                    const patched = patchUI(ui, oldEntity, matched.def, nDef);
+                    newOrderedIds.push(patched.id);
+                    continue;
+                }
+            }
+            const created = buildUI(w, nDef, entity.id, node.layer, node.zIndex);
+            newOrderedIds.push(created.id);
+        }
+
+        // Destroy unused old children
+        for (const oid of oldIds) {
+            if (!usedIds.has(oid)) {
+                destroyUI(w, oid);
+            }
+        }
+
+        const finalIds = labelId !== null ? [labelId, ...newOrderedIds] : newOrderedIds;
+        const orderChanged =
+            finalIds.length !== node.childrenIds.length ||
+            finalIds.some((id, idx) => node.childrenIds[idx] !== id);
+        if (orderChanged) {
+            node.childrenIds.splice(0, node.childrenIds.length, ...finalIds);
+            invalidateMeasure(w, entity.id, 'patch-children');
+        }
+    }
+
+    return entity;
+}
+
+/**
+ * Mount a declarative UI TSX / `UINodeDef` tree into `UIManager` with incremental `update(next)` reconciliation.
+ */
+export function mountUI(
+    ui: UIManager,
+    initial: UINodeDef | BlueprintNode,
+    parentId: EntityId | null = null,
+    index?: number,
+): MountedUI {
+    let currentDef = assertUINodeDef(initial, 'mountUI');
+    let currentRoot = ui.create(currentDef, parentId, index);
+    let destroyed = false;
+
+    return {
+        get root(): Entity {
+            return currentRoot;
+        },
+        update(next: UINodeDef | BlueprintNode): Entity {
+            if (destroyed) throw new Error('[UI] Cannot update a destroyed MountedUI.');
+            const nextDef = assertUINodeDef(next, 'mountUI.update');
+            currentRoot = patchUI(ui, currentRoot, currentDef, nextDef);
+            currentDef = nextDef;
+            return currentRoot;
+        },
+        destroy(): void {
+            if (destroyed) return;
+            destroyed = true;
+            ui.destroy(currentRoot);
+        },
+    };
+}

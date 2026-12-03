@@ -1,7 +1,7 @@
 import { Component } from './Component';
 import { Entity } from './Entity';
 import { System } from './System';
-import type { ComponentClass, EntityId, SystemPhase } from './types';
+import { SystemPhase, type ComponentClass, type EntityId } from './types';
 import { EventBus } from './EventBus';
 import { IdGenerator } from '../utils/IdGenerator';
 import type { ResourceKey } from './Resources';
@@ -198,10 +198,8 @@ export class World {
     ): this {
         const system = isSystemDefinition(systemOrDef) ? systemOrDef.create() : systemOrDef;
         const meta = system instanceof DeclaredSystem ? system.meta : undefined;
-        const resolvedPhase = phase ?? meta?.phase;
-        if (resolvedPhase === undefined) {
-            throw new Error('[World] addSystem() requires a SystemPhase for class-based System instances.');
-        }
+        const classPhase = (system as { phase?: SystemPhase }).phase;
+        const resolvedPhase = phase ?? meta?.phase ?? classPhase ?? SystemPhase.PRE_PHYSICS;
         const resolvedPriority = priority ?? meta?.priority ?? 0;
         system._setWorld(this);
         this.systems.push({ system, phase: resolvedPhase, priority: resolvedPriority, owner });

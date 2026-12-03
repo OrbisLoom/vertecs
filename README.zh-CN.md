@@ -31,7 +31,10 @@
 ## 核心特性
 
 - **确定性分阶段 ECS** — `World`、`Entity`、`Component`、`System`、强类型 `ResourceKey` 以及三段式 `FixedTimestep` 主循环（`INPUT` -> 固定 60Hz `PRE_PHYSICS..POST_PHYSICS` -> `PRE_RENDER..CLEANUP`）。
-- **零依赖声明式 EC TSX（`jsxImportSource: "vertecs"`）** — 用 `<entity>` 与 `<c.Component />` 声明式编排实体原型、条件组件、组件 Mixin 与基于 `key` 的 `mountEntity().update()` 增量更新，编译期强隔离 E 与 C，零 React/Hooks 运行时负担。
+- **渐进式微内核与热插拔插件** — `createGame()` 与 `definePlugin()` 统一 API、`PluginGroup.configure().without().with()` 差量装配、可组合 `ExtensionPoint<F>` 与零泄漏 `unuse()` 热卸载。
+- **层级事件树与自文档化 System 契约** — `createEvents()` / `event().sub()` 自动向下继承字段，单帧不可变 `EventBus`（含 `history` 与 `dump()` 因果追踪），`defineSystem()` 编译期 `reads`/`emits` 校验、`checkEventFlow()` 与 `planParallelWaves()`。
+- **零依赖 EC & UI TSX（`jsxImportSource: "vertecs"`）** — 统一声明 `<entity>` / `<c.* />` 实体原型与 `<panel>/<hbox>/<vbox>/<text>/<image>/<button>` 原生 UI，支持 `onClick={fn}` 直接回调与 `mountEntity()` / `mountUI()` 增量补丁（零 React/Hooks 负担）。
+- **可插拔 `RenderPipeline` 与 CPU/GPU 分线程底座** — 5 槽位渲染管线（`shadow → opaque → transparent → postProcess → uiOverlay`）、连续内存 `SoATable`（万级实体更新快 **27×**）、`Inline`/`Transfer`/`SharedMemory` 三模式 `FrameTransport` 与 `SimRunner`/`RenderBridge`。
 - **命令总线驱动（CommandBus）** — 基于声明式 `Schema` 校验的 `{ source, op, args }` 单一变更入口，支持权限分级（`play | debug | system`）、执行者解析与可回放 `CommandLog`。
 - **风格化 3D 渲染管线（`renderer/style-b`）** — 赛璐璐硬切受光、平滑法线外轮廓墨壳（`ink-hull`）、`SkyDome` 天空球、WebWorker 离线烘焙地形与 8SSEDT、`FarTrees` 远景公告板、遮挡镂空、雨雪天气与 `StyleRenderOrigin` 大世界原点重定位。
 - **行星世界原语** — 程序化球面 `PlanetWorld`（气候、河网、岛屿、岩礁、岩性与二进制 `riverNetCodec`）、`ExploreMap` 探索迷雾网格与 A* `gridPath` 寻路。

@@ -13,12 +13,41 @@ import {
     createEvents,
     event,
     definePlugin,
+    defineSoATable,
     components,
     c as engineC,
     spawn,
     mountEntity,
+    mountUI,
+    buildUI,
+    destroyUI,
+    InlineTransport,
+    TransferTransport,
+    SharedMemoryTransport,
+    SimRunner,
+    RenderBridge,
+    RenderPipeline,
+    type UIManager,
+    type UINodeDef,
 } from 'vertecs';
 import { Transform2D } from 'vertecs/components/Transform2D';
+import { UINodeComponent } from 'vertecs/components/UINode';
+
+function createHeadlessUI(world: World): UIManager {
+    return {
+        world,
+        create(def: UINodeDef, parentId = null, index?: number) {
+            if (parentId === null) return buildUI(world, def, null);
+            const p = world.getEntity(parentId)!.getComponent(UINodeComponent)!;
+            const e = buildUI(world, def, parentId, p.layer, p.zIndex);
+            p.insertChild(e.id, index);
+            return e;
+        },
+        destroy(entityOrId: Parameters<typeof destroyUI>[1]) {
+            destroyUI(world, entityOrId);
+        },
+    } as unknown as UIManager;
+}
 
 class Velocity extends Component {
     constructor(public vx = 1, public vy = 0.5) {
@@ -64,10 +93,10 @@ function measure(name: string, warmup: number, iterations: number, fn: () => voi
 function formatTable(rows: BenchRow[]): string {
     const pad = (s: string, n: number) => s.padEnd(n);
     const rpad = (s: string, n: number) => s.padStart(n);
-    const header = `${pad('Benchmark', 48)} | ${rpad('µs/op', 10)} | ${rpad('ops/sec', 12)}`;
-    const sep = `${'-'.repeat(48)}-+-${'-'.repeat(10)}-+-${'-'.repeat(12)}`;
+    const header = `${pad('Benchmark', 52)} | ${rpad('µs/op', 10)} | ${rpad('ops/sec', 12)}`;
+    const sep = `${'-'.repeat(52)}-+-${'-'.repeat(10)}-+-${'-'.repeat(12)}`;
     const body = rows.map(
-        (r) => `${pad(r.name, 48)} | ${rpad(r.usPerOp.toFixed(2), 10)} | ${rpad(r.opsPerSec.toLocaleString('en-US'), 12)}`,
+        (r) => `${pad(r.name, 52)} | ${rpad(r.usPerOp.toFixed(2), 10)} | ${rpad(r.opsPerSec.toLocaleString('en-US'), 12)}`,
     );
     return `\n${header}\n${sep}\n${body.join('\n')}\n`;
 }
@@ -251,7 +280,107 @@ describe('Vertecs Core Benchmarks', () => {
             );
         }
 
+        // 7. 10,000-body 60Hz tick: SoATable contiguous Float32Array vs JS Component objects
+        {
+            const BODY_SCHEMA = { x: 'f32', y: 'f32', vx: 'f32', vy: 'f32' } as const;
+            const bodies = defineSoATable(BODY_SCHEMA, 10_000);
+            for (let i = 0; i < 10_000; i++) {
+                bodies.add(i + 1, { x: 0, y: 0, vx: 1, vy: 0.5 });
+            }
+            const dt = 1 / 60;
+            rows.push(
+                measure('Tick 10,000 bodies (SoATable Float32Array)', 5, 200, () => {
+                    const n = bodies.count;
+                    const { x, y, vx, vy } = bodies.cols;
+                    for (let i = 0; i < n; i++) {
+                        x[i] += vx[i] * dt;
+                        y[i] += vy[i] * dt;
+                    }
+                }),
+            );
+            expect(bodies.cols.x[0]).toBeGreaterThan(0);
+        }
+
+        // 8. UI 37-node update: legacy destroy+create vs mountUI().update() incremental patch
+        {
+            const w = new World();
+            const ui = createHeadlessUI(w);
+            let tick = 0;
+            const buildHud = (t: number) => (
+                <vbox id="hud" gap={4}>
+                    {Array.from({ length: 12 }, (_, i) => (
+                        <panel key={`row-${i}`} id={`row-${i}`} theme="default" padding={[4, 6]} direction="row" gap={4}>
+                            <image textureKey="icon_food" width={16} height={16} />
+                            <text theme="default">{i === 0 ? `Food: ${100 + t}` : `Item ${i}: 50`}</text>
+                        </panel>
+                    ))}
+                </vbox>
+            );
+
+            let root = ui.create(buildHud(0) as never);
+            rows.push(
+                measure('UI 37 nodes: legacy destroy + create', 5, 100, () => {
+                    tick++;
+                    ui.destroy(root);
+                    w.update(0);
+                    root = ui.create(buildHud(tick) as never);
+                }),
+            );
+            ui.destroy(root);
+            w.update(0);
+
+            const mounted = mountUI(ui, buildHud(0));
+            rows.push(
+                measure('UI 37 nodes: mountUI().update() patch', 5, 100, () => {
+                    tick++;
+                    mounted.update(buildHud(tick));
+                }),
+            );
+            mounted.destroy();
+            w.update(0);
+        }
+
+        // 9. FrameTransport commit+poll for 10,000 SoA bodies (160 KB): Inline vs Transfer vs SharedMemory
+        {
+            const BODY_SCHEMA = { x: 'f32', y: 'f32', vx: 'f32', vy: 'f32' } as const;
+            const runTransportBench = (
+                label: string,
+                makeTransport: (bytes: number) => InlineTransport | TransferTransport | SharedMemoryTransport,
+                shared: boolean,
+            ) => {
+                const w = new World();
+                const table = defineSoATable(BODY_SCHEMA, 10_000, { shared });
+                for (let i = 0; i < 10_000; i++) table.add(i + 1, { x: i, y: 0, vx: 1, vy: 0 });
+                const transport = makeTransport(table.buffer.byteLength);
+                const sim = new SimRunner({ world: w, transport, tables: { bodies: table } });
+                const bridge = new RenderBridge({ transport, pipeline: new RenderPipeline(), onSnapshot: () => {} });
+                rows.push(
+                    measure(label, 5, 200, () => {
+                        sim.step(1 / 60);
+                        bridge.renderFrame(1 / 60);
+                    }),
+                );
+            };
+
+            runTransportBench('10k SoA commit+poll (InlineTransport)', () => new InlineTransport(), false);
+            runTransportBench(
+                '10k SoA commit+poll (TransferTransport)',
+                () => {
+                    const tr = new TransferTransport((snap) => tr.receive(snap));
+                    return tr;
+                },
+                false,
+            );
+            if (typeof SharedArrayBuffer !== 'undefined') {
+                runTransportBench(
+                    '10k SoA commit+poll (SharedMemoryTransport)',
+                    (bytes) => new SharedMemoryTransport({ bodies: bytes }),
+                    true,
+                );
+            }
+        }
+
         console.log(formatTable(rows));
-        expect(rows.length).toBe(9);
+        expect(rows.length).toBeGreaterThanOrEqual(14);
     });
 });

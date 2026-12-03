@@ -1,5 +1,16 @@
 import { Component } from '../core/Component';
 import type { ComponentClass } from '../core/types';
+import {
+    createUIElement,
+    isUIIntrinsicTag,
+    isUINodeDef,
+    type UIButtonJsxProps,
+    type UIImageJsxProps,
+    type UIIntrinsicTag,
+    type UIPanelJsxProps,
+    type UITextJsxProps,
+} from '../ui/jsx';
+import type { UINodeDef } from '../ui/UIDef';
 import { instantiateComponent } from './component';
 import {
     isComponentBlueprint,
@@ -14,18 +25,18 @@ import {
 
 export const Fragment = Symbol.for('vertecs.jsx.fragment');
 
-function flattenChildren(input: BlueprintChild, out: (EntityBlueprint | ComponentBlueprint)[]): void {
+function flattenChildren(input: unknown, out: (EntityBlueprint | ComponentBlueprint | UINodeDef)[]): void {
     if (input === null || input === undefined || typeof input === 'boolean') return;
     if (Array.isArray(input)) {
         for (const item of input) flattenChildren(item, out);
         return;
     }
-    if (isEntityBlueprint(input) || isComponentBlueprint(input)) {
+    if (isEntityBlueprint(input) || isComponentBlueprint(input) || isUINodeDef(input)) {
         out.push(input);
         return;
     }
     throw new Error(
-        `[Vertecs JSX] Invalid child inside <entity> or Fragment: expected an <entity> or Component blueprint, got ${typeof input}.`,
+        `[Vertecs JSX] Invalid child inside <entity> or Fragment: expected an <entity>, Component, or UI node, got ${typeof input}.`,
     );
 }
 
@@ -35,6 +46,7 @@ function isComponentSubclass(value: unknown): value is ComponentClass<Component>
 
 type JsxType =
     | 'entity'
+    | UIIntrinsicTag
     | typeof Fragment
     | ComponentClass<Component>
     | ((props: Record<string, unknown>) => BlueprintNode);
@@ -42,11 +54,12 @@ type JsxType =
 /**
  * Zero-dependency JSX factory (`jsxImportSource: "vertecs"`).
  *
- * Distinguishes Entity (E) vs Component (C):
- * - `<entity>...</entity>` -> `EntityBlueprint` (container for Components and child Entities)
- * - `<c.Foo ... />` or `<FooComponent ... />` -> `ComponentBlueprint` (leaf data only, no children)
- * - `<MyPrefab ... />` -> invokes function component returning `EntityBlueprint | ComponentBlueprint | BlueprintChild[]`
- * - `<>...</>` -> flattened array of blueprints (useful for component mixins or multi-entity groups)
+ * Unified runtime for BOTH EC blueprints and declarative UI trees:
+ * - `<entity>...</entity>` -> `EntityBlueprint` (E)
+ * - `<c.Foo ... />` or `<FooComponent ... />` -> `ComponentBlueprint` (C, leaf only)
+ * - `<panel> / <hbox> / <vbox> / <text> / <image> / <button>` -> `UINodeDef` (UI)
+ * - `<MyPrefab ... />` / `<MyWidget ... />` -> function component composition
+ * - `<>...</>` -> flattened array
  */
 export function jsx(
     type: JsxType,
@@ -55,16 +68,21 @@ export function jsx(
 ): BlueprintNode {
     const props = rawProps ?? {};
 
-    // 1. Fragment: flatten children (supports both Component mixins and multi-Entity lists)
+    // 1. Fragment: flatten children (supports Component mixins, multi-Entity lists, or UI child lists)
     if (type === Fragment) {
-        const flat: (EntityBlueprint | ComponentBlueprint)[] = [];
-        flattenChildren(props.children as BlueprintChild, flat);
-        return flat;
+        const flat: (EntityBlueprint | ComponentBlueprint | UINodeDef)[] = [];
+        flattenChildren(props.children, flat);
+        return flat as BlueprintNode;
     }
 
-    // 2. Intrinsic <entity> (E)
+    // 2. UI intrinsic tags (<panel>, <hbox>, <vbox>, <text>, <image>, <button>)
+    if (isUIIntrinsicTag(type)) {
+        return createUIElement(type, props, key);
+    }
+
+    // 3. Intrinsic <entity> (E)
     if (type === 'entity') {
-        const flat: (EntityBlueprint | ComponentBlueprint)[] = [];
+        const flat: (EntityBlueprint | ComponentBlueprint | UINodeDef)[] = [];
         flattenChildren(props.children as BlueprintChild, flat);
 
         const comps: ComponentBlueprint[] = [];
@@ -80,8 +98,12 @@ export function jsx(
                 }
                 seenCtors.add(child.ctor);
                 comps.push(child);
-            } else {
+            } else if (isEntityBlueprint(child)) {
                 childEntities.push(child);
+            } else {
+                throw new Error(
+                    `[Vertecs JSX] UI node <${child.type}> cannot be placed directly inside <entity>. Render UI trees via mountUI() / buildUI().`,
+                );
             }
         }
 
@@ -98,12 +120,12 @@ export function jsx(
         };
     }
 
-    // 3. Branded ComponentTag (<c.Health ... />) (C)
+    // 4. Branded ComponentTag (<c.Health ... />) (C)
     if (isComponentTag(type)) {
         return type(props as Record<string, unknown> & { children?: never });
     }
 
-    // 4. Direct Component subclass (<HealthComponent ... />) (C)
+    // 5. Direct Component subclass (<HealthComponent ... />) (C)
     if (isComponentSubclass(type)) {
         if (props.children !== undefined) {
             throw new Error(
@@ -120,7 +142,7 @@ export function jsx(
         };
     }
 
-    // 5. Function Prefab / Component-Group (<Settler ... /> or <Movable ... />)
+    // 6. Function Prefab / Component-Group / UI Widget
     if (typeof type === 'function') {
         const nextProps = key !== undefined ? { ...props, key } : props;
         return type(nextProps);
@@ -147,18 +169,24 @@ export namespace JSX {
     /** Allows direct `<SomeComponent ... />` class usage when it extends `Component` */
     export type ElementClass = Component;
 
-    /** Standard children attribute for `<entity>` and Prefab function components */
+    /** Standard children attribute for `<entity>`, UI tags, and function components */
     export interface ElementChildrenAttribute {
         children: {};
     }
 
-    /** Allow `key` on any intrinsic, prefab, or component tag */
+    /** Allow `key` on any intrinsic, prefab, UI widget, or component tag */
     export interface IntrinsicAttributes {
         key?: string | number;
     }
 
-    /** Built-in intrinsic elements: `<entity>` is always an Entity (E) */
+    /** Built-in intrinsic elements: `<entity>` for EC + `<panel/hbox/vbox/text/image/button>` for UI */
     export interface IntrinsicElements {
         entity: EntityProps;
+        panel: UIPanelJsxProps;
+        hbox: UIPanelJsxProps;
+        vbox: UIPanelJsxProps;
+        text: UITextJsxProps;
+        image: UIImageJsxProps;
+        button: UIButtonJsxProps;
     }
 }
