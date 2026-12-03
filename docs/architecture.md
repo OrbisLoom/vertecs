@@ -20,6 +20,7 @@
 ```text
 vertecs/src/
 ├── core/           # ECS kernel: World, Entity, Component, System, ResourceKey, FixedTimestep, CommandBus, Schema
+├── jsx/            # Zero-dependency EC TSX runtime: <entity>, component()/components() (`c.*`), spawn/spawnAll, mountEntity reconciliation
 ├── math/ & utils/  # Vec2, AABB, MathUtils, EventEmitter, ObjectPool, IdGenerator, seeded Rng
 ├── time/           # WorldClock, CalendarDef, TimeCursor, ClimateBand, season helpers
 ├── environment/    # WorldEnvironment, WeatherSource, ClimateEnvironment, SoilHydrology (ODE), wind
@@ -78,6 +79,13 @@ Each frame executes `SystemPhase` in three distinct clock segments:
 - **`context.ts` (`StyleConfig` + `StyleRenderContext`)**: Centralizes rendering configuration parsing and shared GPU uniform/origin lifecycle with `reset()`, ensuring clean scene teardown and headless-safe imports (`typeof location` guarded across all engine modules).
 - **Large-World Precision**: `StyleRenderOrigin` rebases Three.js scene coordinates in 1024m steps past 768m, paired with chunk-local geometry origins in terrain, water, grass, foliage, and `FarTrees` to prevent Float32 jitter.
 - **Off-Thread Terrain Baking**: `worker/TerrainWorkerClient.ts` + `terrain.worker.ts` run an isomorphic `PlanetWorld` + `PlanetGridCache` (8SSEDT) off the main thread and transfer typed arrays zero-copy.
+
+### 3.7 Zero-Dependency Declarative EC TSX (`jsx/` & `vertecs/jsx-runtime`)
+- **Unambiguous E vs C Separation**:
+  - **Entity (E)** is always represented by the intrinsic `<entity name tags active ref>` container (or Prefab functions returning `<entity>`).
+  - **Component (C)** is represented by self-closing leaf tags from a typed `components({ ... })` catalog (`<c.Transform2D />`, `<c.Health />`) — or directly via `<ComponentClass />` — with compile-time (`children?: never`) and runtime guards forbidding children on components and duplicate component types on the same entity.
+- **Composition & Incremental Reconciliation**:
+  - Supports conditional components (`{shield > 0 && <c.Shield />}`), reusable component mixins (`<>...</>` Fragments), nested `<entity>` hierarchies (auto-wiring `Transform2D` / `UINodeComponent` parent-child links), one-shot `spawn()` / `spawnAll()`, and keyed incremental `mountEntity(world, blueprint).update(next)` with in-place component patching and zero React/Hooks runtime dependency.
 
 ---
 

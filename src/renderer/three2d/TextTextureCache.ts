@@ -24,8 +24,14 @@ export interface CrispTextEntry {
     height: number;
 }
 
-const SANS_STACK = '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
-const SERIF_STACK = '"Noto Serif SC", "Source Han Serif SC", "STSong", "Songti SC", Georgia, serif';
+const DEFAULT_SANS_STACK = '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+const DEFAULT_SERIF_STACK = '"Noto Serif SC", "Source Han Serif SC", "STSong", "Songti SC", Georgia, serif';
+
+function resolveFontStack(varName: string, fallback: string): string {
+    if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return fallback;
+    const v = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+    return v || fallback;
+}
 
 /**
  * 原生 DPI 高清矢量文字纹理缓存（D2）：
@@ -39,6 +45,8 @@ export class TextTextureCache {
     private readonly measureCtx: CanvasRenderingContext2D | null;
     private readonly maxEntries: number;
 
+    private fontEpoch = 0;
+
     constructor(maxEntries = 320) {
         this.maxEntries = maxEntries;
         if (typeof document !== 'undefined') {
@@ -46,6 +54,13 @@ export class TextTextureCache {
             c.width = 4;
             c.height = 4;
             this.measureCtx = c.getContext('2d');
+            if (document.fonts && typeof document.fonts.ready?.then === 'function') {
+                void document.fonts.ready.then(() => {
+                    this.fontEpoch++;
+                    this.opticalOffsetCache.clear();
+                    this.dispose();
+                });
+            }
         } else {
             this.measureCtx = null;
         }
@@ -56,7 +71,10 @@ export class TextTextureCache {
     }
 
     private fontCss(size: number, serif?: boolean, bold?: boolean): string {
-        return `${bold ? '600 ' : ''}${size}px ${serif ? SERIF_STACK : SANS_STACK}`;
+        const stack = serif
+            ? resolveFontStack('--ui-font-serif', DEFAULT_SERIF_STACK)
+            : resolveFontStack('--ui-font-sans', DEFAULT_SANS_STACK);
+        return `${bold ? '700 ' : '600 '}${size}px ${stack}`;
     }
 
     /** 测量与绘制共用同一套 CSS 字体和断行逻辑。 */
@@ -99,7 +117,7 @@ export class TextTextureCache {
 
     private makeKey(spec: CrispTextSpec): string {
         const runsKey = spec.runs.map((r) => `${r.color.toString(16)}:${r.text}`).join('\x01');
-        return `${spec.fontSize}|${spec.maxWidth}|${spec.align}|${spec.lineHeight}|${spec.lineSpacing}|${spec.serif ? 1 : 0}|${spec.bold ? 1 : 0}|${spec.shadow ? 1 : 0}|${spec.dpr.toFixed(2)}|${runsKey}`;
+        return `${this.fontEpoch}|${spec.fontSize}|${spec.maxWidth}|${spec.align}|${spec.lineHeight}|${spec.lineSpacing}|${spec.serif ? 1 : 0}|${spec.bold ? 1 : 0}|${spec.shadow ? 1 : 0}|${spec.dpr.toFixed(2)}|${runsKey}`;
     }
 
     /**

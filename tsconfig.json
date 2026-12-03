@@ -17,8 +17,15 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "vertecs",
+    "baseUrl": ".",
+    "paths": {
+      "vertecs": ["./src/index.ts"],
+      "vertecs/*": ["./src/*"]
+    },
     "types": ["vite/client"]
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
   "exclude": ["node_modules", "dist", "test"]
 }

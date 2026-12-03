@@ -62,3 +62,6 @@ export * from './renderer/overlayGlsl';
 export * from './runtime3d/presentation';
 export { createStyleConfig, createStyleRenderContext } from './renderer/style-b/context';
 export type { StyleConfig, StyleRenderContext } from './renderer/style-b/context';
+
+// ── Declarative EC TSX ──
+export * from './jsx';

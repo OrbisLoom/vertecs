@@ -31,6 +31,7 @@ It depends solely on **`three`** at runtime, carries **zero game-domain coupling
 ## Highlights
 
 - **Deterministic Phased ECS** — `World`, `Entity`, `Component`, `System`, typed `ResourceKey`, and a 3-band `FixedTimestep` loop (`INPUT` -> fixed 60Hz `PRE_PHYSICS..POST_PHYSICS` -> `PRE_RENDER..CLEANUP`).
+- **Zero-Dependency EC TSX (`jsxImportSource: "vertecs"`)** — Declaratively compose `<entity>` prefabs, `<c.Component />` catalogs, conditional components, mixins, and keyed incremental `mountEntity().update()` with compile-time E vs C safety and zero React/Hooks overhead.
 - **Command-Driven Mutations** — Schema-validated `CommandBus` (`{ source, op, args }`) with access levels (`play | debug | system`), actor resolution, and replayable `CommandLog` events.
 - **Stylized 3D Renderer (`renderer/style-b`)** — Cel-shaded lighting, smooth-normal `ink-hull` outlines, `SkyDome`, WebWorker terrain/8SSEDT baking, `FarTrees` impostors, occluder dithering, weather precipitation, and `StyleRenderOrigin` large-world rebasing.
 - **Planetary World Primitives** — Procedural spherical `PlanetWorld` (climate, rivers, islands, reefs, lithology, binary `riverNetCodec`), `ExploreMap` fog-of-war grid, and A* `gridPath`.
@@ -124,6 +125,7 @@ saves.save();
 | Module | Responsibility |
 | --- | --- |
 | `src/core/` | `World`, `Entity`, `Component`, `System`, `ResourceKey`, `FixedTimestep`, `CommandBus`, `Schema` |
+| `src/jsx/` | Zero-dependency EC TSX runtime (`vertecs/jsx-runtime`), `component()` / `components()` (`c.*`), `spawn`, `spawnAll`, keyed `mountEntity` |
 | `src/world/` | `PlanetWorld`, `ExploreMap` fog-of-war, A* `gridPath`, `riverNetCodec`, `MapDocument`, `WorldTransitionSystem` |
 | `src/renderer/style-b/` | Stylized 3D pipeline: `StyleConfig`, `StyleRenderContext`, cel shading, `ink-hull`, `SkyDome`, terrain workers, `FarTrees`, `StyleRenderOrigin` |
 | `src/renderer/three2d/` & `src/ui/` | `ThreeStage2D`, `UIManager`, built-in CSS-like layout (`ui/layout/`), nine-slice, themes, hit testing |

@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Zero-dependency declarative EC TSX runtime (`vertecs/jsx-runtime` & `vertecs/jsx-dev-runtime`): `<entity>`, typed `component()` / `components()` catalog (`c.*`), hybrid `<ComponentClass />` support, `spawn()`, `spawnAll()`, and keyed incremental `mountEntity()` reconciliation with compile-time E vs C guards.
 - Official **Vertecs** brand identity (`assets/logo.svg`, light/dark README banners, and `1280x640` GitHub social preview).
 - Open-source community files (`LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, bilingual READMEs) and GitHub Actions CI + Issue/PR templates.
 
