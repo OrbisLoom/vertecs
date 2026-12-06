@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   publish:
-    name: Verify, Build & Publish @vertecs/engine
+    name: Verify, Build & Publish @orbisloom/vertecs
     runs-on: ubuntu-latest
 
     steps:
@@ -35,7 +35,7 @@ jobs:
         run: npm run build
 
       - name: Smoke-test headless dist/core.js in Node
-        run: node -e "import('./dist/core.js').then(m => { const g = m.createGame(); if (!m.S || !g.world) process.exit(1); console.log('@vertecs/engine/core OK:', Object.keys(m).length, 'exports'); })"
+        run: node -e "import('./dist/core.js').then(m => { const g = m.createGame(); if (!m.S || !g.world) process.exit(1); console.log('@orbisloom/vertecs/core OK:', Object.keys(m).length, 'exports'); })"
 
       - name: Publish to npm with Provenance
         run: npm publish --provenance --access public

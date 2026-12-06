@@ -12,8 +12,8 @@ import {
     ExtensionPoint,
     components,
     c as engineC,
-} from '@vertecs/engine';
-import { Transform2D } from '@vertecs/engine/components/Transform2D';
+} from '@orbisloom/vertecs';
+import { Transform2D } from '@orbisloom/vertecs/components/Transform2D';
 
 class Health extends Component {
     hp = 100;
