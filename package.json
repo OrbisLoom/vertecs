@@ -2,7 +2,8 @@
   "name": "@orbisloom/vertecs",
   "version": "0.1.0",
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "description": "Vertecs — AI-Friendly, Headless-First TypeScript 3D ECS Engine with CommandBus, EC/UI TSX & Auto BatchedMesh (WebGL2 / WebGPU)",
   "type": "module",
