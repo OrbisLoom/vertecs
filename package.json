@@ -83,7 +83,12 @@
     "test:watch": "vitest",
     "bench": "vitest run --config vitest.bench.config.ts",
     "check": "npm run typecheck && npm test",
-    "prepublishOnly": "npm run check && npm run build"
+    "prepublishOnly": "npm run check && npm run build",
+    "release": "node scripts/release.mjs",
+    "release:patch": "node scripts/release.mjs patch",
+    "release:minor": "node scripts/release.mjs minor",
+    "release:major": "node scripts/release.mjs major",
+    "release:dry": "node scripts/release.mjs patch --dry-run"
   },
   "peerDependencies": {
     "three": ">=0.170.0"

@@ -1,9 +1,8 @@
 name: Publish to npm
 
+# Manual-only (`workflow_dispatch`) so local `npm run release` tag pushes
+# don't trigger duplicate CI publish runs without NPM_TOKEN configured.
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
 
 permissions:
