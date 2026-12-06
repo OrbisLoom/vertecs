@@ -169,6 +169,15 @@ saves.save();
 
 - **Saltline (3D world demo, identical `three@0.180.0` backend, 242 DC parity)**: matches/beats raw Three.js with zero architectural tax (`623.4 vs 620.4 FPS`, `0.1% Low 259.7 vs 231.2` **+12%**, faster cold & warm shader boot across all 4 presets), and `__VERTECS_BACKEND__: "webgl"` compile-time DCE trims WebGL2-only PBR bundles to `190.3 kB` gzip with zero `three/webgpu` bytes.
 
+### 3. Codebase & Modularity Breakdown (Refactored Games)
+
+| Benchmark | Original Source | **Vertecs Authored Game Code** | Production Bundle (Raw / Gzip) |
+| --- | --- | --- | --- |
+| **Cinderwatch** | 20 global JS files · `5,626` lines / `415.9 kB` (`75.7` chars/line packed) | `16` TS files · **`4,997` lines** / `200.9 kB` (`3,225` headless ECS + `1,550` 3D bridge; plus `4,644` lines reused procedural art/audio) | **`879.9 kB` (-19.3%)** / **`268.7 kB` (-7.9%)** vs `1,090.2` / `291.6 kB` |
+| **Saltline** | 1 monolithic HTML · `686.1 kB` minified game JS (~`18.5k` est. lines) | `12` TS game files · **`2,375` lines** / `100.8 kB` (+ `1,820` lines reusable kits + `2,894` lines ported scene data) | Tree-shakeable WebGL2 PBR down to **`190.3 kB` gzip** |
+
+> **Honest takeaway**: Adding strict TypeScript types, Schema-validated `CommandBus`, `EventBus` boundaries, and `BatchedMesh` pools expands formatted source text vs. hyper-packed raw JS, yet produces **smaller shipped bundles**, **150–350 line average modules** (far friendlier to AI-agent context windows), and **zero-DOM Node headless testing**.
+
 ## Development
 
 ```bash
