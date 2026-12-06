@@ -1,6 +1,6 @@
 # Vertecs — 3D ECS Engine Architecture
 
-> **Package**: `vertecs` · **Repository**: `zhang-dc/vertecs`  
+> **Package**: `@vertecs/engine` · **Repository**: `zhang-dc/vertecs`  
 > **Positioning**: A standalone, **AI-friendly TypeScript 3D ECS game engine** built for deterministic headless simulation, schema-validated command mutations, declarative EC/UI TSX, semantic UI inspection, and hardware-aligned automatic 3D batching (with art stylization strictly opt-in via plugins).
 
 ---
@@ -22,10 +22,10 @@
 
 | Entrypoint | Runtime Deps | Purpose |
 | --- | --- | --- |
-| `vertecs` | `three >= 0.170.0` | Full 3D ECS engine, `SceneHost`, `RenderBatchPool`, UI/TSX, audio, input, world |
-| `vertecs/core` | **Zero** | Pure headless ECS kernel, `CommandBus` + `S`, `EventBus`, `SoATable`, `Transform3D`, `SaveRegistry` |
-| `vertecs/webgpu` | `three >= 0.180.0` | Optional dual WebGL2 / WebGPU `SceneHost` factory (`createSceneHostAsync`) |
-| `vertecs/jsx-runtime` | **Zero** | Zero-dependency declarative EC & UI TSX runtime (`jsxImportSource: "vertecs"`) |
+| `@vertecs/engine` | `three >= 0.170.0` | Full 3D ECS engine, `SceneHost`, `RenderBatchPool`, UI/TSX, audio, input, world |
+| `@vertecs/engine/core` | **Zero** | Pure headless ECS kernel, `CommandBus` + `S`, `EventBus`, `SoATable`, `Transform3D`, `SaveRegistry` |
+| `@vertecs/engine/webgpu` | `three >= 0.180.0` | Optional dual WebGL2 / WebGPU `SceneHost` factory (`createSceneHostAsync`) |
+| `@vertecs/engine/jsx-runtime` | **Zero** | Zero-dependency declarative EC & UI TSX runtime (`jsxImportSource: "@vertecs/engine"`) |
 
 ### Layered Module Map (`src/`)
 

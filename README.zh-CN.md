@@ -7,6 +7,9 @@
 </p>
 
 <p align="center">
+  <a href="https://www.npmjs.com/package/@vertecs/engine">
+    <img src="https://img.shields.io/npm/v/@vertecs/engine?style=flat-square&color=0EA5E9&label=npm" alt="npm" />
+  </a>
   <a href="https://github.com/zhang-dc/vertecs/actions/workflows/ci.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/zhang-dc/vertecs/ci.yml?branch=main&style=flat-square&label=CI" alt="CI" />
   </a>
@@ -26,15 +29,15 @@
 
 **Vertecs**（*Vertex + ECS*）是一款独立的 **AI 友好型 TypeScript 3D ECS 游戏引擎**，面向确定性无头模拟、Schema 校验命令变更、零依赖声明式 EC/UI TSX、语义 UI 自省，以及硬件亲和的智能自动合批渲染。
 
-无头内核入口（`vertecs/core`）**零运行时依赖**，可在 Node.js 中脱离 DOM/WebGL 高速运行，天然适合 AI Agent 驱动、自动化回归测试与确定性指令回放；3D 渲染层（`vertecs`）兼容任意 **`three >= 0.170.0`**（支持 WebGL2 及可选 `vertecs/webgpu` 双后端），**零游戏业务耦合**。
+无头内核入口（`@vertecs/engine/core`）**零运行时依赖**，可在 Node.js 中脱离 DOM/WebGL 高速运行，天然适合 AI Agent 驱动、自动化回归测试与确定性指令回放；3D 渲染层（`@vertecs/engine`）兼容任意 **`three >= 0.170.0`**（支持 WebGL2 及可选 `@vertecs/engine/webgpu` 双后端），**零游戏业务耦合**。
 
 ## 为什么面向 AI 友好
 
-- **无头优先的确定性 ECS 内核（`vertecs/core`）** — `World`、`Entity`、`Component`、`defineComponent()`、`System`、强类型 `ResourceKey` 以及三段式 `FixedTimestep` 主循环（`INPUT` 每帧严格消费 1 次 -> 固定 60Hz `PRE_PHYSICS..POST_PHYSICS` -> `PRE_RENDER..CLEANUP`），在 Node.js 中以数百倍实时速度无头步进。
+- **无头优先的确定性 ECS 内核（`@vertecs/engine/core`）** — `World`、`Entity`、`Component`、`defineComponent()`、`System`、强类型 `ResourceKey` 以及三段式 `FixedTimestep` 主循环（`INPUT` 每帧严格消费 1 次 -> 固定 60Hz `PRE_PHYSICS..POST_PHYSICS` -> `PRE_RENDER..CLEANUP`），在 Node.js 中以数百倍实时速度无头步进。
 - **Schema 校验 `CommandBus` 与 JSON Schema 导出** — 所有世界状态变更经由 `{ source, op, args }` 单一入口校验（内置 `S` Schema 构造器与 `toJsonSchema()`）、鉴权（`play | debug | system`）并记录，天然对齐 LLM Tool-Calling、MCP 协议与确定性回放。
-- **语义化 UI 树 + 零依赖 EC & UI TSX（`jsxImportSource: "vertecs"`）** — 同一套无 React 负担的声明式语法编写 `<entity>` / `<c.* />` 实体原型与 `<panel>/<hbox>/<vbox>/<text>/<image>/<button>` HUD（`mountEntity()` / `mountUI()` 增量零抖动更新），并通过 `collectUISemanticTree()` 与 `UIDomBridgeSystem` 向 AI 暴露结构化可操作 UI 树。
+- **语义化 UI 树 + 零依赖 EC & UI TSX（`jsxImportSource: "@vertecs/engine"`）** — 同一套无 React 负担的声明式语法编写 `<entity>` / `<c.* />` 实体原型与 `<panel>/<hbox>/<vbox>/<text>/<image>/<button>` HUD（`mountEntity()` / `mountUI()` 增量零抖动更新），并通过 `collectUISemanticTree()` 与 `UIDomBridgeSystem` 向 AI 暴露结构化可操作 UI 树。
 - **自文档化 System DAG 与静态数据流校验** — `createEvents()` / `event().sub()` 强类型事件树、`defineSystem()` 编译期 `reads`/`emits` 声明、`analyzeEventFlow()` 与 `buildParallelWaves()`，在编写阶段即拦住隐式依赖与越权访问。
-- **插件化 `SceneHost` 与智能渲染层（`renderer/host`、`renderer/batching`）** — `SceneHost` 将 3D 场景也做成可插拔微内核（`use`/`unuse`/`inspect`），支持 WebGL2 与可选 WebGPU（`vertecs/webgpu`），配合 `RenderBatchPool`（`THREE.BatchedMesh` / `WEBGL_multi_draw`）、`MaterialTable` Uber-Batching、`bakeModelTemplate()`、`bakeSkinnedRig()` 与 `GpuProfile` / `AdaptiveRenderGovernor`。
+- **插件化 `SceneHost` 与智能渲染层（`renderer/host`、`renderer/batching`）** — `SceneHost` 将 3D 场景也做成可插拔微内核（`use`/`unuse`/`inspect`），支持 WebGL2 与可选 WebGPU（`@vertecs/engine/webgpu`），配合 `RenderBatchPool`（`THREE.BatchedMesh` / `WEBGL_multi_draw`）、`MaterialTable` Uber-Batching、`bakeModelTemplate()`、`bakeSkinnedRig()` 与 `GpuProfile` / `AdaptiveRenderGovernor`。
 - **渐进式微内核与 CPU/GPU 分线程底座** — `createGame()` + `definePlugin()`、`PluginGroup.configure().without().with()`、零泄漏 `unuse()`、连续内存 `SoATable`（万级实体更新快 **27×**）与 `Inline`/`Transfer`/`SharedMemory` 三模式 `FrameTransport`。
 - **中立引擎基础能力（美术风格彻底与引擎解耦）** — 引擎本体不内置任何游戏专属画风；各游戏通过 `ScenePlugin` + `MaterialRegistry.setSolidMaterialFactory()` + `RenderBatchPool.setOutlineMaterialFactory()` 注入自己的 PBR / 赛璐璐 / 墨线 / 像素风着色扩展：
   - **中立渲染原语与程序化骨骼（`renderer/core`、`renderer/procedural-rig`）** — 硬件位掩码 `RENDER_LAYERS`、`LightPool`、`ensureSmoothOutlineNormals()`、大世界浮点原点 `RenderOrigin`、解析二骨 IK / 肢体马达与 WebGL2 `WorldProfiler`。
@@ -47,7 +50,7 @@
 ```mermaid
 flowchart TB
     Game["游戏玩法 / AI Agent / 插件"] --> App["createGame · ECS World · FixedTimestep · CommandBus · EventBus · Semantic UI"]
-    App --> Core["vertecs/core (零 Three.js · 纯 Node 无头模拟与版本化存档)"]
+    App --> Core["@vertecs/engine/core (零 Three.js · 纯 Node 无头模拟与版本化存档)"]
     App --> Sim["world · environment · time · physics · input · audio"]
     App --> Host["SceneHost · RenderPipeline · RenderBatchPool · MaterialTable · Procedural Rig"]
     Host -. "游戏侧 ScenePlugin 注入" .-> StyleExt["游戏自定义画风扩展 (PBR / 赛璐璐 / 墨线 / 像素风 / 自定义 Shader)"]
@@ -61,9 +64,9 @@ flowchart TB
 ## 安装
 
 ```bash
-npm install vertecs three
-# 如仅需无头核心（从 'vertecs/core' 导入时零 Three.js 依赖）：
-npm install vertecs
+npm install @vertecs/engine three
+# 如仅需无头核心（从 '@vertecs/engine/core' 导入时零 Three.js 依赖）：
+npm install @vertecs/engine
 ```
 
 ## 快速开始
@@ -76,7 +79,7 @@ import {
     S,
     SaveRegistry,
     memoryStore,
-} from 'vertecs/core';
+} from '@vertecs/engine/core';
 
 const Position = defineComponent('Position', { x: 0, y: 0 });
 const Velocity = defineComponent('Velocity', { vx: 1, vy: 0 });
@@ -130,10 +133,10 @@ saves.save();
 
 | 模块 | 职责 |
 | --- | --- |
-| `src/core/`（`vertecs/core`） | `World`、`Entity`、`Component`、`defineComponent`、`defineSystem`（DAG）、`FixedTimestep`、`CommandBus`、`Schema (S)`、`EventBus`、`SoATable` |
+| `src/core/`（`@vertecs/engine/core`） | `World`、`Entity`、`Component`、`defineComponent`、`defineSystem`（DAG）、`FixedTimestep`、`CommandBus`、`Schema (S)`、`EventBus`、`SoATable` |
 | `src/app/` & `src/runtime/` | `createGame()`、`definePlugin()`、`PluginGroup`、`ExtensionPoint<F>`、`SimRunner`、`RenderBridge`、`FrameTransport` |
-| `src/jsx/`（`vertecs/jsx-runtime`） | 零依赖 EC TSX 运行时、`component()` / `components()`（`c.*`）、`spawn`、`spawnAll`、`mountEntity` 增量更新 |
-| `src/renderer/host/` & `src/renderer/batching/` | 默认中立的 `SceneHost` 场景插件微内核、WebGL2/可选 WebGPU（`vertecs/webgpu`）、`RenderPipeline`、`RenderBatchPool`、`MaterialTable`/`MaterialRegistry`、`bakeModelTemplate`、`bakeSkinnedRig`、`GpuProfile`、`AdaptiveRenderGovernor` |
+| `src/jsx/`（`@vertecs/engine/jsx-runtime`） | 零依赖 EC TSX 运行时、`component()` / `components()`（`c.*`）、`spawn`、`spawnAll`、`mountEntity` 增量更新 |
+| `src/renderer/host/` & `src/renderer/batching/` | 默认中立的 `SceneHost` 场景插件微内核、WebGL2/可选 WebGPU（`@vertecs/engine/webgpu`）、`RenderPipeline`、`RenderBatchPool`、`MaterialTable`/`MaterialRegistry`、`bakeModelTemplate`、`bakeSkinnedRig`、`GpuProfile`、`AdaptiveRenderGovernor` |
 | `src/renderer/core/` & `procedural-rig/` | `RENDER_LAYERS`、`LightPool`、`ensureSmoothOutlineNormals()`、`RenderOrigin`、`WorldProfiler`、解析二骨 IK 与肢体马达 |
 | `src/renderer/three2d/` & `src/ui/` | `ThreeStage2D`、`UIManager`、UI TSX（`mountUI`/`patchUI`）、语义化 UI 树与 `UIDomBridgeSystem`、内置 Flex 排版（`ui/layout/`）、`textInput`、九宫格 |
 | `src/runtime3d/` | 版本化 `SaveRegistry`、独立 GLB / 骨骼 `RigInstance` / 风场 / 装饰物加载器（`runtime3d/loaders/`） |

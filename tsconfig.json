@@ -18,11 +18,11 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "vertecs",
+    "jsxImportSource": "@vertecs/engine",
     "baseUrl": ".",
     "paths": {
-      "vertecs": ["./src/index.ts"],
-      "vertecs/*": ["./src/*"]
+      "@vertecs/engine": ["./src/index.ts"],
+      "@vertecs/engine/*": ["./src/*"]
     },
     "types": ["vite/client"]
   },

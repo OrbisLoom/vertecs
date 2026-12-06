@@ -7,6 +7,9 @@
 </p>
 
 <p align="center">
+  <a href="https://www.npmjs.com/package/@vertecs/engine">
+    <img src="https://img.shields.io/npm/v/@vertecs/engine?style=flat-square&color=0EA5E9&label=npm" alt="npm" />
+  </a>
   <a href="https://github.com/zhang-dc/vertecs/actions/workflows/ci.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/zhang-dc/vertecs/ci.yml?branch=main&style=flat-square&label=CI" alt="CI" />
   </a>
@@ -26,15 +29,15 @@
 
 **Vertecs** (*Vertex + ECS*) is a standalone, **AI-friendly TypeScript 3D ECS game engine** built for deterministic headless simulation, schema-validated command mutations, declarative EC/UI TSX, semantic UI inspection, and hardware-aligned automatic 3D batching.
 
-Its headless core (`vertecs/core`) has **zero runtime dependencies** and runs cleanly in Node.js for high-speed AI-agent execution, automated tests, and deterministic replays. Its 3D renderer (`vertecs`) pairs with any **`three >= 0.170.0`** (WebGL2, plus optional WebGPU via `vertecs/webgpu`) and carries **zero game-domain coupling**.
+Its headless core (`@vertecs/engine/core`) has **zero runtime dependencies** and runs cleanly in Node.js for high-speed AI-agent execution, automated tests, and deterministic replays. Its 3D renderer (`@vertecs/engine`) pairs with any **`three >= 0.170.0`** (WebGL2, plus optional WebGPU via `@vertecs/engine/webgpu`) and carries **zero game-domain coupling**.
 
 ## Why Vertecs Is AI-Friendly
 
-- **Headless-First Deterministic Simulation (`vertecs/core`)** — `World`, `Entity`, `Component`, `defineComponent()`, `System`, typed `ResourceKey`, and a 3-band `FixedTimestep` loop (`INPUT` once/frame -> fixed 60Hz `PRE_PHYSICS..POST_PHYSICS` -> `PRE_RENDER..CLEANUP`) that runs hundreds of times faster than realtime in Node.js without DOM or WebGL.
+- **Headless-First Deterministic Simulation (`@vertecs/engine/core`)** — `World`, `Entity`, `Component`, `defineComponent()`, `System`, typed `ResourceKey`, and a 3-band `FixedTimestep` loop (`INPUT` once/frame -> fixed 60Hz `PRE_PHYSICS..POST_PHYSICS` -> `PRE_RENDER..CLEANUP`) that runs hundreds of times faster than realtime in Node.js without DOM or WebGL.
 - **Schema-Validated `CommandBus` & JSON Schema Export** — Every state mutation flows through `{ source, op, args }` validated against declarative `S` schemas (`S.obj`, `S.int`, `S.enum`, `toJsonSchema()`) with access control (`play | debug | system`), making LLM tool-calling, MCP integration, and deterministic replay first-class.
-- **Semantic UI Tree + Zero-Dependency EC & UI TSX (`jsxImportSource: "vertecs"`)** — Declaratively author `<entity>` / `<c.* />` prefabs and `<panel>/<hbox>/<vbox>/<text>/<image>/<button>` HUDs with incremental `mountEntity()` / `mountUI()` patching, while `collectUISemanticTree()` & `UIDomBridgeSystem` expose a structured, AI-actionable UI tree.
+- **Semantic UI Tree + Zero-Dependency EC & UI TSX (`jsxImportSource: "@vertecs/engine"`)** — Declaratively author `<entity>` / `<c.* />` prefabs and `<panel>/<hbox>/<vbox>/<text>/<image>/<button>` HUDs with incremental `mountEntity()` / `mountUI()` patching, while `collectUISemanticTree()` & `UIDomBridgeSystem` expose a structured, AI-actionable UI tree.
 - **Self-Documenting System DAG & Event Flow Gates** — `createEvents()` / `event().sub()` hierarchical event trees, `defineSystem()` with compile-time `reads`/`emits`, `analyzeEventFlow()`, and `buildParallelWaves()` catch data-flow regressions statically.
-- **Modular `SceneHost` & Smart Render Layer (`renderer/host`, `renderer/batching`)** — Composable `ScenePlugin` microkernel (`use`/`unuse`/`inspect`) supporting WebGL2 and optional WebGPU (`vertecs/webgpu`), paired with `RenderBatchPool` (`THREE.BatchedMesh` / `WEBGL_multi_draw`), `MaterialTable` uber-batching, `bakeModelTemplate()`, `bakeSkinnedRig()`, and `GpuProfile` + `AdaptiveRenderGovernor`.
+- **Modular `SceneHost` & Smart Render Layer (`renderer/host`, `renderer/batching`)** — Composable `ScenePlugin` microkernel (`use`/`unuse`/`inspect`) supporting WebGL2 and optional WebGPU (`@vertecs/engine/webgpu`), paired with `RenderBatchPool` (`THREE.BatchedMesh` / `WEBGL_multi_draw`), `MaterialTable` uber-batching, `bakeModelTemplate()`, `bakeSkinnedRig()`, and `GpuProfile` + `AdaptiveRenderGovernor`.
 - **Progressive Microkernel & CPU/GPU Thread Separation** — Unified `createGame()` + `definePlugin()` API, `PluginGroup.configure().without().with()`, leak-free `unuse()`, contiguous `SoATable` (`ArrayBuffer`/`SharedArrayBuffer`, **27×** faster on 10k bodies), and `Inline`/`Transfer`/`SharedMemory` `FrameTransport`.
 - **Style-Agnostic Core Capabilities** — Vertecs stays 100% neutral and art-style agnostic; custom styles (cel shading, ink outlines, PBR, pixel post-processing) plug into `SceneHost` via `ScenePlugin` + `MaterialRegistry.setSolidMaterialFactory()` + `RenderBatchPool.setOutlineMaterialFactory()`:
   - **Neutral Renderer Core (`renderer/core`, `renderer/procedural-rig`)** — Hardware bitmask `RENDER_LAYERS`, `LightPool`, `ensureSmoothOutlineNormals()`, floating-origin `RenderOrigin`, analytical 2-bone IK & limb motors, and WebGL2 `WorldProfiler`.
@@ -47,7 +50,7 @@ Its headless core (`vertecs/core`) has **zero runtime dependencies** and runs cl
 ```mermaid
 flowchart TB
     Game["Your Game / AI Agent / Plugins"] --> App["createGame · ECS World · FixedTimestep · CommandBus · EventBus · Semantic UI"]
-    App --> Core["vertecs/core (Zero Three.js · Headless Node Simulation & SaveRegistry)"]
+    App --> Core["@vertecs/engine/core (Zero Three.js · Headless Node Simulation & SaveRegistry)"]
     App --> Sim["world · environment · time · physics · input · audio"]
     App --> Host["SceneHost · RenderPipeline · RenderBatchPool · MaterialTable · Procedural Rig"]
     Host -. "Game ScenePlugin Hooks" .-> StyleExt["Your Visual Style (PBR / Cel / Ink / Pixel / Custom Shaders)"]
@@ -61,9 +64,9 @@ Read **[docs/architecture.md](./docs/architecture.md)** for the full specificati
 ## Installation
 
 ```bash
-npm install vertecs three
-# Or headless-only (zero Three.js needed when importing from 'vertecs/core'):
-npm install vertecs
+npm install @vertecs/engine three
+# Or headless-only (zero Three.js needed when importing from '@vertecs/engine/core'):
+npm install @vertecs/engine
 ```
 
 ## Quick Start
@@ -76,7 +79,7 @@ import {
     S,
     SaveRegistry,
     memoryStore,
-} from 'vertecs/core';
+} from '@vertecs/engine/core';
 
 const Position = defineComponent('Position', { x: 0, y: 0 });
 const Velocity = defineComponent('Velocity', { vx: 1, vy: 0 });
@@ -130,10 +133,10 @@ saves.save();
 
 | Module | Responsibility |
 | --- | --- |
-| `src/core/` (`vertecs/core`) | `World`, `Entity`, `Component`, `defineComponent`, `defineSystem` (DAG), `FixedTimestep`, `CommandBus`, `Schema (S)`, `EventBus`, `SoATable` |
+| `src/core/` (`@vertecs/engine/core`) | `World`, `Entity`, `Component`, `defineComponent`, `defineSystem` (DAG), `FixedTimestep`, `CommandBus`, `Schema (S)`, `EventBus`, `SoATable` |
 | `src/app/` & `src/runtime/` | `createGame()`, `definePlugin()`, `PluginGroup`, `ExtensionPoint<F>`, `SimRunner`, `RenderBridge`, `FrameTransport` |
-| `src/jsx/` (`vertecs/jsx-runtime`) | Zero-dependency EC TSX runtime, `component()` / `components()` (`c.*`), `spawn`, `spawnAll`, keyed `mountEntity` |
-| `src/renderer/host/` & `src/renderer/batching/` | Style-agnostic `SceneHost` microkernel, WebGL2 & optional WebGPU (`vertecs/webgpu`), `RenderPipeline`, `RenderBatchPool`, `MaterialTable`/`MaterialRegistry`, `bakeModelTemplate`, `bakeSkinnedRig`, `GpuProfile`, `AdaptiveRenderGovernor` |
+| `src/jsx/` (`@vertecs/engine/jsx-runtime`) | Zero-dependency EC TSX runtime, `component()` / `components()` (`c.*`), `spawn`, `spawnAll`, keyed `mountEntity` |
+| `src/renderer/host/` & `src/renderer/batching/` | Style-agnostic `SceneHost` microkernel, WebGL2 & optional WebGPU (`@vertecs/engine/webgpu`), `RenderPipeline`, `RenderBatchPool`, `MaterialTable`/`MaterialRegistry`, `bakeModelTemplate`, `bakeSkinnedRig`, `GpuProfile`, `AdaptiveRenderGovernor` |
 | `src/renderer/core/` & `procedural-rig/` | `RENDER_LAYERS`, `LightPool`, `ensureSmoothOutlineNormals()`, `RenderOrigin`, `WorldProfiler`, analytical 2-bone IK & limb motors |
 | `src/renderer/three2d/` & `src/ui/` | `ThreeStage2D`, `UIManager`, UI TSX (`mountUI`/`patchUI`), semantic UI tree & `UIDomBridgeSystem`, CSS-like layout (`ui/layout/`), `textInput`, nine-slice |
 | `src/runtime3d/` | Versioned `SaveRegistry`, standalone GLB / skeletal `RigInstance` / wind / doodad loaders (`runtime3d/loaders/`) |

@@ -13,9 +13,9 @@ import {
     spawnAll,
     mountEntity,
     type BlueprintNode,
-} from 'vertecs';
-import { Transform2D } from 'vertecs/components/Transform2D';
-import { CameraComponent } from 'vertecs/components/Camera';
+} from '@vertecs/engine';
+import { Transform2D } from '@vertecs/engine/components/Transform2D';
+import { CameraComponent } from '@vertecs/engine/components/Camera';
 
 // 1. Options-object component
 class Health extends Component {

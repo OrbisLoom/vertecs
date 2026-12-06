@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { World, mountUI, findUI, buildUI, destroyUI, type UIManager } from 'vertecs';
-import { UINodeComponent } from 'vertecs/components/UINode';
-import { UITextComponent } from 'vertecs/components/UIText';
-import { UIInteractComponent } from 'vertecs/components/UIInteract';
-import { UIStyleComponent } from 'vertecs/components/UIStyle';
-import { UIInputSystem } from 'vertecs/systems/UIInputSystem';
-import type { UIInputSource } from 'vertecs/input/UIInputSource';
-import type { UINodeDef } from 'vertecs/ui/UIDef';
+import { World, mountUI, findUI, buildUI, destroyUI, type UIManager } from '@vertecs/engine';
+import { UINodeComponent } from '@vertecs/engine/components/UINode';
+import { UITextComponent } from '@vertecs/engine/components/UIText';
+import { UIInteractComponent } from '@vertecs/engine/components/UIInteract';
+import { UIStyleComponent } from '@vertecs/engine/components/UIStyle';
+import { UIInputSystem } from '@vertecs/engine/systems/UIInputSystem';
+import type { UIInputSource } from '@vertecs/engine/input/UIInputSource';
+import type { UINodeDef } from '@vertecs/engine/ui/UIDef';
 
 /** Minimal headless UIManager facade for mountUI/patchUI unit testing */
 function createHeadlessUI(world: World): UIManager {

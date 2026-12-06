@@ -16,7 +16,7 @@ import {
     executeParallelWaves,
     defineSystem,
     type FrameTransport,
-} from 'vertecs';
+} from '@vertecs/engine';
 
 describe('Vertecs RenderPipeline (Pass Graph) & Plugin Hot-Swap', () => {
     it('executes passes in strict slot order, supports before/after injection, resize, and clean unuse()', () => {

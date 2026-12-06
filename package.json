@@ -1,6 +1,9 @@
 {
-  "name": "vertecs",
+  "name": "@vertecs/engine",
   "version": "0.1.0",
+  "publishConfig": {
+    "access": "public"
+  },
   "description": "Vertecs (Vertex + ECS) — AI-Friendly, Headless-First TypeScript 3D ECS Game Engine",
   "type": "module",
   "license": "MIT",

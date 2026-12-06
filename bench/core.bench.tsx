@@ -29,9 +29,9 @@ import {
     RenderPipeline,
     type UIManager,
     type UINodeDef,
-} from 'vertecs';
-import { Transform2D } from 'vertecs/components/Transform2D';
-import { UINodeComponent } from 'vertecs/components/UINode';
+} from '@vertecs/engine';
+import { Transform2D } from '@vertecs/engine/components/Transform2D';
+import { UINodeComponent } from '@vertecs/engine/components/UINode';
 
 function createHeadlessUI(world: World): UIManager {
     return {
