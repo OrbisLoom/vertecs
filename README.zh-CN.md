@@ -44,19 +44,15 @@
 
 ## 架构概览
 
-```mermaid
-flowchart TB
-    Game["游戏玩法 / AI Agent / 插件"] --> App["createGame · ECS World · FixedTimestep · CommandBus · EventBus · Semantic UI"]
-    App --> Core["@orbisloom/vertecs/core (零 Three.js · 纯 Node 无头模拟与版本化存档)"]
-    App --> Sim["world · environment · time · physics · input · audio"]
-    App --> Host["SceneHost · RenderPipeline · RenderBatchPool · MaterialTable · Procedural Rig"]
-    Host -. "游戏侧 ScenePlugin 注入" .-> StyleExt["游戏自定义画风扩展 (PBR / 赛璐璐 / 墨线 / 像素风 / 自定义 Shader)"]
-    App --> UI["renderer/three2d & ui (ThreeStage2D · 排版引擎 · 富文本)"]
-    Host --> Three["Three.js >= 0.170 (WebGL2 / 可选 WebGPU)"]
-    UI --> Three
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OrbisLoom/vertecs/main/assets/architecture-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/OrbisLoom/vertecs/main/assets/architecture-light.svg" />
+    <img alt="Vertecs 架构概览" src="https://raw.githubusercontent.com/OrbisLoom/vertecs/main/assets/architecture-dark.svg" width="100%" />
+  </picture>
+</p>
 
-完整分层规范与引擎不变量请见 **[docs/architecture.md](./docs/architecture.md)**。
+完整分层规范与引擎不变量请见 **[docs/architecture.md](https://github.com/OrbisLoom/vertecs/blob/main/docs/architecture.md)**。
 
 ## 安装
 
@@ -186,12 +182,12 @@ npm run check       # 串联执行 typecheck 与 test
 
 ## 参与贡献与社区规范
 
-- 架构规范：[docs/architecture.md](./docs/architecture.md)
-- 贡献指南：[CONTRIBUTING.md](./CONTRIBUTING.md)
-- 行为准则：[CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)
-- 安全策略：[SECURITY.md](./SECURITY.md)
-- 变更日志：[CHANGELOG.md](./CHANGELOG.md)
+- 架构规范：[docs/architecture.md](https://github.com/OrbisLoom/vertecs/blob/main/docs/architecture.md)
+- 贡献指南：[CONTRIBUTING.md](https://github.com/OrbisLoom/vertecs/blob/main/CONTRIBUTING.md)
+- 行为准则：[CODE_OF_CONDUCT.md](https://github.com/OrbisLoom/vertecs/blob/main/CODE_OF_CONDUCT.md)
+- 安全策略：[SECURITY.md](https://github.com/OrbisLoom/vertecs/blob/main/SECURITY.md)
+- 变更日志：[CHANGELOG.md](https://github.com/OrbisLoom/vertecs/blob/main/CHANGELOG.md)
 
 ## 开源协议
 
-[MIT](./LICENSE) © 2026 zhang-dc
+[MIT](https://github.com/OrbisLoom/vertecs/blob/main/LICENSE) © 2026 zhang-dc

@@ -44,19 +44,15 @@ Its headless core (`@orbisloom/vertecs/core`) has **zero runtime dependencies** 
 
 ## Architecture Overview
 
-```mermaid
-flowchart TB
-    Game["Your Game / AI Agent / Plugins"] --> App["createGame · ECS World · FixedTimestep · CommandBus · EventBus · Semantic UI"]
-    App --> Core["@orbisloom/vertecs/core (Zero Three.js · Headless Node Simulation & SaveRegistry)"]
-    App --> Sim["world · environment · time · physics · input · audio"]
-    App --> Host["SceneHost · RenderPipeline · RenderBatchPool · MaterialTable · Procedural Rig"]
-    Host -. "Game ScenePlugin Hooks" .-> StyleExt["Your Visual Style (PBR / Cel / Ink / Pixel / Custom Shaders)"]
-    App --> UI["renderer/three2d & ui (ThreeStage2D · Layout Engine · Text)"]
-    Host --> Three["Three.js >= 0.170 (WebGL2 / optional WebGPU)"]
-    UI --> Three
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OrbisLoom/vertecs/main/assets/architecture-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/OrbisLoom/vertecs/main/assets/architecture-light.svg" />
+    <img alt="Vertecs Architecture Overview" src="https://raw.githubusercontent.com/OrbisLoom/vertecs/main/assets/architecture-dark.svg" width="100%" />
+  </picture>
+</p>
 
-Read **[docs/architecture.md](./docs/architecture.md)** for the full specification and engine invariants.
+Read **[docs/architecture.md](https://github.com/OrbisLoom/vertecs/blob/main/docs/architecture.md)** for the full specification and engine invariants.
 
 ## Installation
 
@@ -186,12 +182,12 @@ npm run check       # Run typecheck + tests
 
 ## Contributing & Community
 
-- Architecture spec: [docs/architecture.md](./docs/architecture.md)
-- Contributing guide: [CONTRIBUTING.md](./CONTRIBUTING.md)
-- Code of Conduct: [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)
-- Security policy: [SECURITY.md](./SECURITY.md)
-- Changelog: [CHANGELOG.md](./CHANGELOG.md)
+- Architecture spec: [docs/architecture.md](https://github.com/OrbisLoom/vertecs/blob/main/docs/architecture.md)
+- Contributing guide: [CONTRIBUTING.md](https://github.com/OrbisLoom/vertecs/blob/main/CONTRIBUTING.md)
+- Code of Conduct: [CODE_OF_CONDUCT.md](https://github.com/OrbisLoom/vertecs/blob/main/CODE_OF_CONDUCT.md)
+- Security policy: [SECURITY.md](https://github.com/OrbisLoom/vertecs/blob/main/SECURITY.md)
+- Changelog: [CHANGELOG.md](https://github.com/OrbisLoom/vertecs/blob/main/CHANGELOG.md)
 
 ## License
 
-[MIT](./LICENSE) © 2026 zhang-dc
+[MIT](https://github.com/OrbisLoom/vertecs/blob/main/LICENSE) © 2026 zhang-dc
