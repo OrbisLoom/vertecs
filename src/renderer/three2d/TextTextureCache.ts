@@ -70,6 +70,11 @@ export class TextTextureCache {
         return this.measureCtx !== null;
     }
 
+    /** 字体就绪版本号：异步 webfont 加载完毕后会递增，供 TextRenderSystem 触发全局文字重测与重绘 */
+    get epoch(): number {
+        return this.fontEpoch;
+    }
+
     private fontCss(size: number, serif?: boolean, bold?: boolean): string {
         const stack = serif
             ? resolveFontStack('--ui-font-serif', DEFAULT_SERIF_STACK)

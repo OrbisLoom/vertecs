@@ -12,6 +12,7 @@ import {
     formatEventFlow,
     inferRealm,
     isSystemDefinition,
+    sortSystemsWithOrdering,
     type EventFlowIssue,
     type ParallelWave,
     type ScheduledSystemInfo,
@@ -240,13 +241,19 @@ export class World {
         return entry?.system as T | undefined;
     }
 
-    /** 列出按执行顺序排好序的系统元信息（供诊断与并行波次规划用） */
+    /** 列出按执行顺序排好序的系统元信息（供诊断与并行波次规划用；自动展开复合调度器内的子系统） */
     inspectSystems(): ScheduledSystemInfo[] {
         this.ensureSorted();
-        return this.systems.map((entry) => {
+        const out: ScheduledSystemInfo[] = [];
+        for (const entry of this.systems) {
+            const sub = (entry.system as { inspectSubSystems?: (phase: SystemPhase) => ScheduledSystemInfo[] }).inspectSubSystems;
+            if (typeof sub === 'function') {
+                out.push(...sub.call(entry.system, entry.phase));
+                continue;
+            }
             if (entry.system instanceof DeclaredSystem) {
                 const m = entry.system.meta;
-                return {
+                out.push({
                     name: m.name,
                     phase: entry.phase,
                     priority: entry.priority,
@@ -255,9 +262,10 @@ export class World {
                     access: m.access,
                     readPaths: m.readPaths,
                     emitPaths: m.emitPaths,
-                };
+                });
+                continue;
             }
-            return {
+            out.push({
                 name: entry.system.constructor.name || 'AnonymousSystem',
                 phase: entry.phase,
                 priority: entry.priority,
@@ -265,8 +273,9 @@ export class World {
                 owner: entry.owner,
                 readPaths: [],
                 emitPaths: [],
-            };
-        });
+            });
+        }
+        return out;
     }
 
     /** 静态检测「先读后发」阶段顺序错误与 `realm` 越界 */
@@ -296,8 +305,9 @@ export class World {
      */
     update(dt: number): void {
         this.ensureSorted();
-        for (const entry of this.systems) {
-            entry.system.update(dt);
+        const systems = this.systems;
+        for (let i = 0; i < systems.length; i++) {
+            systems[i].system.update(dt);
         }
         this.flushDestroy();
         this.events.flushFrame();
@@ -313,7 +323,9 @@ export class World {
      */
     updatePhases(dt: number, minPhase: SystemPhase, maxPhase: SystemPhase): void {
         this.ensureSorted();
-        for (const entry of this.systems) {
+        const systems = this.systems;
+        for (let i = 0; i < systems.length; i++) {
+            const entry = systems[i];
             if (entry.phase >= minPhase && entry.phase <= maxPhase) {
                 entry.system.update(dt);
             }
@@ -322,16 +334,41 @@ export class World {
     }
 
     private ensureSorted(): void {
-        if (this.systemsDirty) {
-            this.systems.sort(
-                (a, b) => a.phase - b.phase || a.priority - b.priority,
-            );
-            this.systemsDirty = false;
+        if (!this.systemsDirty) return;
+        const byPhase = new Map<SystemPhase, SystemEntry[]>();
+        for (const entry of this.systems) {
+            const list = byPhase.get(entry.phase);
+            if (list) list.push(entry);
+            else byPhase.set(entry.phase, [entry]);
         }
+        const sorted: SystemEntry[] = [];
+        const phases = [...byPhase.keys()].sort((a, b) => a - b);
+        for (const phase of phases) {
+            const list = byPhase.get(phase)!;
+            sorted.push(
+                ...sortSystemsWithOrdering(
+                    list.map((entry) => {
+                        const meta = entry.system instanceof DeclaredSystem ? entry.system.meta : null;
+                        return {
+                            item: entry,
+                            name: meta ? meta.name : entry.system.constructor.name || 'AnonymousSystem',
+                            priority: entry.priority,
+                            before: meta ? meta.before : [],
+                            after: meta ? meta.after : [],
+                        };
+                    }),
+                ),
+            );
+        }
+        this.systems.splice(0, this.systems.length, ...sorted);
+        this.systemsDirty = false;
     }
 
     private flushDestroy(): void {
-        for (const id of this.pendingDestroy) {
+        const pending = this.pendingDestroy;
+        if (pending.length === 0) return;
+        for (let i = 0; i < pending.length; i++) {
+            const id = pending[i];
             const entity = this.entities.get(id);
             if (entity) {
                 entity._clearComponents();
@@ -340,7 +377,7 @@ export class World {
                 this.events.emit('entityDestroyed', entity);
             }
         }
-        this.pendingDestroy.length = 0;
+        pending.length = 0;
     }
 
     /** 销毁所有实体和系统 */

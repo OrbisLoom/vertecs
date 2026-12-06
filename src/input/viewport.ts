@@ -62,12 +62,6 @@ function ensureObserved(el: Element, entry: CacheEntry): void {
         }
         try { resizeObserver.observe(el); } catch { /* detached or non-observable */ }
     }
-    if (typeof MutationObserver !== 'undefined') {
-        try {
-            const mo = new MutationObserver(() => markDirty(el));
-            mo.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
-        } catch { /* ignore */ }
-    }
 }
 
 /** 读取元素缓存的视口矩形；尺寸/样式/滚动未变化时零 DOM 布局查询 */

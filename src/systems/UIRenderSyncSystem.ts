@@ -58,7 +58,16 @@ export class UIRenderSyncSystem extends System {
             const color = this.theme.color(resolved.color);
             const newText = uiText.resolveText(this.textManager);
             // 布局宽度（扣 padding）→ 渲染排版宽度：换行 / 居中 / 右对齐在渲染上才生效（修 E3）
-            const maxWidth = textWrapWidth(node, uiText, node.computedWidth);
+            let maxWidth = textWrapWidth(node, uiText, node.computedWidth);
+            if (node.parentId !== null) {
+                const pe = this.world.getEntity(node.parentId);
+                const btn = pe?.getComponent(UIButtonComponent);
+                const pn = btn?.labelEntityId === uiText.entityId ? pe?.getComponent(UINodeComponent) : null;
+                if (pn && pn.computedWidth > 0) {
+                    const btnInner = Math.max(1, pn.computedWidth - pn.padding.left - pn.padding.right);
+                    maxWidth = maxWidth > 0 ? Math.min(maxWidth, btnInner) : btnInner;
+                }
+            }
             text.visible = node.visible && node._effectiveVisible;   // 祖先隐藏也不画（修 N1 / N2）
             text.alpha = node.alpha;   // 节点透明度也管文字（F9）
 

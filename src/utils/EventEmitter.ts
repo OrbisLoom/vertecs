@@ -7,12 +7,24 @@ type Listener = (...args: any[]) => void;
  */
 export class EventEmitter {
     private listeners = new Map<string, Listener[]>();
+    private emitting = new Map<string, number>();
+
+    private detachIfEmitting(event: string, list: Listener[]): Listener[] {
+        if ((this.emitting.get(event) ?? 0) > 0) {
+            const copy = list.slice();
+            this.listeners.set(event, copy);
+            return copy;
+        }
+        return list;
+    }
 
     on(event: string, listener: Listener): this {
         let list = this.listeners.get(event);
         if (!list) {
             list = [];
             this.listeners.set(event, list);
+        } else {
+            list = this.detachIfEmitting(event, list);
         }
         list.push(listener);
         return this;
@@ -27,22 +39,31 @@ export class EventEmitter {
     }
 
     off(event: string, listener: Listener): this {
-        const list = this.listeners.get(event);
+        let list = this.listeners.get(event);
         if (list) {
             const idx = list.indexOf(listener);
-            if (idx !== -1) list.splice(idx, 1);
-            if (list.length === 0) this.listeners.delete(event);
+            if (idx !== -1) {
+                list = this.detachIfEmitting(event, list);
+                list.splice(idx, 1);
+                if (list.length === 0) this.listeners.delete(event);
+            }
         }
         return this;
     }
 
     emit(event: string, ...args: any[]): void {
         const list = this.listeners.get(event);
-        if (list) {
-            // 遍历副本，防止 listener 中 off 导致跳过
-            for (const listener of [...list]) {
-                listener(...args);
+        if (!list || list.length === 0) return;
+        const depth = (this.emitting.get(event) ?? 0) + 1;
+        this.emitting.set(event, depth);
+        try {
+            // Zero-allocation iteration; on/off copy-on-write detaches the backing array if mutated mid-emit
+            for (let i = 0; i < list.length; i++) {
+                list[i](...args);
             }
+        } finally {
+            if (depth === 1) this.emitting.delete(event);
+            else this.emitting.set(event, depth - 1);
         }
     }
 

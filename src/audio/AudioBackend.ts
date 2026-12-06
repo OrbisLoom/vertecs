@@ -32,6 +32,31 @@ export interface DecodedBuffer {
     readonly durationMs: number;
 }
 
+export interface Spatial3DParams {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    /** Distance at which attenuation begins (meters, default 2). */
+    readonly refDistance?: number;
+    /** Maximum distance for attenuation (meters, default 80). */
+    readonly maxDistance?: number;
+    /** Distance attenuation rolloff factor (default 1.2). */
+    readonly rolloffFactor?: number;
+    readonly distanceModel?: 'linear' | 'inverse' | 'exponential';
+}
+
+export interface ListenerPose3D {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly forwardX?: number;
+    readonly forwardY?: number;
+    readonly forwardZ?: number;
+    readonly upX?: number;
+    readonly upY?: number;
+    readonly upZ?: number;
+}
+
 /** Spec passed to backend.playSource(). */
 export interface PlaySpec {
     /** Decoded buffer reference. Cast to AudioBuffer inside WebAudioBackend. */
@@ -44,6 +69,8 @@ export interface PlaySpec {
     volume: number;
     /** Stereo pan in [-1, 1]. */
     pan: number;
+    /** Optional 3D world-space spatialization (`PannerNode` in WebAudioBackend). */
+    spatial?: Spatial3DParams;
     /** Loop the source forever. */
     loop: boolean;
     /** Fade-in ramp duration in ms. 0 = instant. */
@@ -62,6 +89,8 @@ export interface BackendVoice {
     setVolume(v: number): void;
     /** Live pan adjust [-1, 1]. */
     setPan(p: number): void;
+    /** Live 3D world position update (for voices created with `spatial`). */
+    setPosition?(x: number, y: number, z: number): void;
     /**
      * Stop with a fade-out ramp. Idempotent — multiple stops are no-ops after
      * the first. Backend MUST eventually invoke spec.onEnded; immediately if
@@ -110,6 +139,12 @@ export interface AudioBackend {
 
     /** Begin playing a buffered source. */
     playSource(spec: PlaySpec): BackendVoice;
+
+    /** Updates 3D audio listener pose (position + forward/up orientation). */
+    setListenerPose?(pose: ListenerPose3D): void;
+
+    /** Installs or clears a convolution reverb send on `sfx` & `ambient` channels (e.g. outdoor vs interior). */
+    setReverb?(impulse: DecodedBuffer | null, wetGain?: number): void;
 
     /** Post-gesture unlock state. */
     isUnlocked(): boolean;

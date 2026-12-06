@@ -1,6 +1,5 @@
 /**
- * Clean engine-level skeletal rig & 3D model asset loaders
- * (decoupled from legacy `pixel3d/` renderer internals).
+ * Engine-level skeletal rig, 3D model, wind & doodad asset loaders.
  */
 export {
     RIG_FPS,
@@ -10,13 +9,36 @@ export {
     loadRigAsset,
     loadRigProp,
     RigInstance,
-} from '../renderer/pixel3d/rig';
+} from './loaders/rig';
 export type {
     RigClipSpec,
     RigItemSpec,
     RigEntry,
     RigAsset,
     RigParams,
-} from '../renderer/pixel3d/rig';
-export { ModelAssets, MODEL_ASSETS } from './modelAssets';
-export type { ModelAssetEntry, TreeAssetEntry } from './modelAssets';
+} from './loaders/rig';
+export {
+    loadPixelModel,
+    parsePixelModel,
+    subsetModel,
+    primitiveModel,
+} from './loaders/models';
+export type {
+    PixelModel,
+    PixelModelPart,
+    LoadModelOptions,
+    PrimitivePart,
+    ModelStyle,
+} from './loaders/models';
+export {
+    WIND_DEFAULT,
+    windAttr,
+    q8,
+    setModelWind,
+    cellSeed,
+    fallAt,
+    fallCurve,
+    fallDirection,
+} from './loaders/wind';
+export type { WindLook, FallCurve } from './loaders/wind';
+export { DOODAD_SIZE, doodadPose } from './loaders/doodad';

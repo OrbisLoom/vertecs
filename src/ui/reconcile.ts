@@ -41,10 +41,30 @@ function sameEdges(
     );
 }
 
-function sameJson(a: unknown, b: unknown): boolean {
+function sameValue(a: unknown, b: unknown): boolean {
     if (a === b) return true;
-    if (!a || !b) return false;
-    return JSON.stringify(a) === JSON.stringify(b);
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a)) {
+        if (!Array.isArray(b) || a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) {
+            if (!sameValue(a[i], b[i])) return false;
+        }
+        return true;
+    }
+    if (Array.isArray(b)) return false;
+    const oa = a as Record<string, unknown>;
+    const ob = b as Record<string, unknown>;
+    let countA = 0;
+    for (const k in oa) {
+        if (!Object.prototype.hasOwnProperty.call(oa, k)) continue;
+        countA++;
+        if (!sameValue(oa[k], ob[k])) return false;
+    }
+    let countB = 0;
+    for (const k in ob) {
+        if (Object.prototype.hasOwnProperty.call(ob, k)) countB++;
+    }
+    return countA === countB;
 }
 
 function defaultPanelTheme(def: UIPanelDef): string {
@@ -216,7 +236,7 @@ export function patchUI(
             if (style.theme !== nextTheme) style.setTheme(nextTheme);
             const prevInline = (prev as UIPanelDef | UITextDef | UIButtonDef).inline;
             const nextInline = (next as UIPanelDef | UITextDef | UIButtonDef).inline;
-            if (!sameJson(prevInline, nextInline)) {
+            if (!sameValue(prevInline, nextInline)) {
                 style.setInline((nextInline ?? null) as never);
             }
         }
@@ -226,14 +246,16 @@ export function patchUI(
     if (next.type === 'text') {
         const t = entity.getComponent(UITextComponent);
         if (t) {
+            const pText = prev as UITextDef;
             if (next.runs) {
-                t.setRuns(next.runs);
+                if (!sameValue(pText.runs, next.runs)) {
+                    t.setRuns(next.runs);
+                }
             } else if (next.textKey) {
-                const pText = prev as UITextDef;
-                if (pText.textKey !== next.textKey || !sameJson(pText.params, next.params)) {
+                if (pText.textKey !== next.textKey || !sameValue(pText.params, next.params)) {
                     t.setTextKey(next.textKey, next.params);
                 }
-            } else {
+            } else if (pText.runs || pText.textKey || (pText.text ?? '') !== (next.text ?? '')) {
                 t.setText(next.text ?? '');
             }
             const mw = next.maxWidth ?? 0;
@@ -252,8 +274,11 @@ export function patchUI(
     } else if (next.type === 'image') {
         const img = entity.getComponent(UIImageComponent);
         if (img) {
+            const pImg = prev as UIImageDef;
             const nImg = next as UIImageDef;
-            img.setTexture(nImg.textureKey, nImg.frame ?? null);
+            if (pImg.textureKey !== nImg.textureKey || (pImg.frame ?? null) !== (nImg.frame ?? null)) {
+                img.setTexture(nImg.textureKey, nImg.frame ?? null);
+            }
             const nextTint = nImg.tint ?? 0xffffff;
             if (img.tint !== nextTint) {
                 img.tint = nextTint;
@@ -262,18 +287,19 @@ export function patchUI(
         }
     } else if (next.type === 'button') {
         const btn = entity.getComponent(UIButtonComponent);
+        const pBtn = prev as UIButtonDef;
         const nBtn = next as UIButtonDef;
         if (btn) {
             btn.hotkey = nBtn.hotkey ?? null;
             if (nBtn.label !== undefined) {
                 if (btn.labelEntityId != null) {
-                    setButtonLabel(w, entity, nBtn.label);
+                    if (pBtn.label !== nBtn.label) setButtonLabel(w, entity, nBtn.label);
                 } else {
                     const labelEntity = buildUI(w, { type: 'text', text: nBtn.label, anchor: { anchor: 'CENTER' } }, entity.id, node.layer, node.zIndex);
                     node.insertChild(labelEntity.id, 0);
                     btn.labelEntityId = labelEntity.id;
                 }
-            } else if (nBtn.labelKey !== undefined && btn.labelEntityId != null) {
+            } else if (nBtn.labelKey !== undefined && btn.labelEntityId != null && pBtn.labelKey !== nBtn.labelKey) {
                 w.getEntity(btn.labelEntityId)?.getComponent(UITextComponent)?.setTextKey(nBtn.labelKey);
             }
         }
@@ -310,20 +336,60 @@ export function patchUI(
 
     // 7. Reconcile children (exclude button's synthetic labelEntityId)
     const labelId = next.type === 'button' ? entity.getComponent(UIButtonComponent)?.labelEntityId ?? null : null;
-    const prevDefs = prev.children ?? [];
-    const nextDefs = next.children ?? [];
-    if (prevDefs.length > 0 || nextDefs.length > 0) {
-        const oldIds = node.childrenIds.filter((cid) => cid !== labelId);
+    const prevDefs = prev.children;
+    const nextDefs = next.children;
+    const prevLen = prevDefs ? prevDefs.length : 0;
+    const nextLen = nextDefs ? nextDefs.length : 0;
+    if (prevLen > 0 || nextLen > 0) {
+        // Fast path: 1:1 aligned children with matching keys (zero Map/Set/array allocation)
+        const offset = labelId !== null && node.childrenIds[0] === labelId ? 1 : 0;
+        if (
+            prevDefs && nextDefs &&
+            prevLen === nextLen &&
+            node.childrenIds.length === prevLen + offset
+        ) {
+            let aligned = true;
+            for (let i = 0; i < prevLen; i++) {
+                if ((prevDefs[i].key ?? prevDefs[i].id) !== (nextDefs[i].key ?? nextDefs[i].id)) {
+                    aligned = false;
+                    break;
+                }
+            }
+            if (aligned) {
+                let orderChanged = false;
+                for (let i = 0; i < prevLen; i++) {
+                    const cid = node.childrenIds[i + offset];
+                    const oldEntity = w.getEntity(cid);
+                    if (oldEntity && oldEntity.active) {
+                        const patched = patchUI(ui, oldEntity, prevDefs[i], nextDefs[i]);
+                        if (patched.id !== cid) {
+                            node.childrenIds[i + offset] = patched.id;
+                            orderChanged = true;
+                        }
+                    } else {
+                        const created = buildUI(w, nextDefs[i], entity.id, node.layer, node.zIndex);
+                        node.childrenIds[i + offset] = created.id;
+                        orderChanged = true;
+                    }
+                }
+                if (orderChanged) invalidateMeasure(w, entity.id, 'patch-children');
+                return entity;
+            }
+        }
+
+        const oldIds = labelId !== null ? node.childrenIds.filter((cid) => cid !== labelId) : node.childrenIds.slice();
         const keyedOld = new Map<string | number, { id: EntityId; def: UINodeDef }>();
         const unkeyedOld: { id: EntityId; def: UINodeDef }[] = [];
 
-        for (let i = 0; i < prevDefs.length && i < oldIds.length; i++) {
-            const pDef = prevDefs[i];
-            const k = pDef.key ?? pDef.id;
-            if (k !== undefined) {
-                keyedOld.set(k, { id: oldIds[i], def: pDef });
-            } else {
-                unkeyedOld.push({ id: oldIds[i], def: pDef });
+        if (prevDefs) {
+            for (let i = 0; i < prevLen && i < oldIds.length; i++) {
+                const pDef = prevDefs[i];
+                const k = pDef.key ?? pDef.id;
+                if (k !== undefined) {
+                    keyedOld.set(k, { id: oldIds[i], def: pDef });
+                } else {
+                    unkeyedOld.push({ id: oldIds[i], def: pDef });
+                }
             }
         }
 
@@ -331,27 +397,29 @@ export function patchUI(
         const newOrderedIds: EntityId[] = [];
         let unkeyedCursor = 0;
 
-        for (const nDef of nextDefs) {
-            const k = nDef.key ?? nDef.id;
-            let matched: { id: EntityId; def: UINodeDef } | undefined;
-            if (k !== undefined) {
-                matched = keyedOld.get(k);
-                if (matched) keyedOld.delete(k);
-            } else if (unkeyedCursor < unkeyedOld.length) {
-                matched = unkeyedOld[unkeyedCursor++];
-            }
-
-            if (matched) {
-                const oldEntity = w.getEntity(matched.id);
-                if (oldEntity && oldEntity.active) {
-                    usedIds.add(matched.id);
-                    const patched = patchUI(ui, oldEntity, matched.def, nDef);
-                    newOrderedIds.push(patched.id);
-                    continue;
+        if (nextDefs) {
+            for (const nDef of nextDefs) {
+                const k = nDef.key ?? nDef.id;
+                let matched: { id: EntityId; def: UINodeDef } | undefined;
+                if (k !== undefined) {
+                    matched = keyedOld.get(k);
+                    if (matched) keyedOld.delete(k);
+                } else if (unkeyedCursor < unkeyedOld.length) {
+                    matched = unkeyedOld[unkeyedCursor++];
                 }
+
+                if (matched) {
+                    const oldEntity = w.getEntity(matched.id);
+                    if (oldEntity && oldEntity.active) {
+                        usedIds.add(matched.id);
+                        const patched = patchUI(ui, oldEntity, matched.def, nDef);
+                        newOrderedIds.push(patched.id);
+                        continue;
+                    }
+                }
+                const created = buildUI(w, nDef, entity.id, node.layer, node.zIndex);
+                newOrderedIds.push(created.id);
             }
-            const created = buildUI(w, nDef, entity.id, node.layer, node.zIndex);
-            newOrderedIds.push(created.id);
         }
 
         // Destroy unused old children

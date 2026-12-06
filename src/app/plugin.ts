@@ -1,9 +1,10 @@
 import type { World } from '../core/World';
+import type { System } from '../core/System';
 import type { Entity } from '../core/Entity';
 import type { ResourceKey } from '../core/Resources';
 import type { CommandBus, CommandDef } from '../core/CommandBus';
 import type { EventBus, EventChannel, EventRecord } from '../core/EventBus';
-import type { SystemConfig, SystemDefinition } from '../core/defineSystem';
+import type { EffectOptions, EffectRunContext, SystemConfig, SystemDefinition } from '../core/defineSystem';
 import type { BlueprintNode, MountedEntity, SpawnOptions } from '../jsx';
 import type { ExtensionPoint } from './ExtensionPoint';
 
@@ -18,7 +19,7 @@ export interface PluginScope {
     readonly events: EventBus;
     readonly commands: CommandBus;
 
-    /** Register a declarative System (by pre-built `SystemDefinition` or inline `(name, config)`) */
+    /** Register a declarative System (by `SystemDefinition`, single-object `SystemConfig`, `(name, config)`, or `System` instance) */
     system<
         R extends Record<string, EventChannel<any>> = Record<string, never>,
         E extends Record<string, EventChannel<any>> = Record<string, never>,
@@ -26,7 +27,12 @@ export interface PluginScope {
     system<
         R extends Record<string, EventChannel<any>> = Record<string, never>,
         E extends Record<string, EventChannel<any>> = Record<string, never>,
+    >(config: SystemConfig<R, E>): this;
+    system<
+        R extends Record<string, EventChannel<any>> = Record<string, never>,
+        E extends Record<string, EventChannel<any>> = Record<string, never>,
     >(name: string, config: Omit<SystemConfig<R, E>, 'name'>): this;
+    system(instance: System): this;
 
     /** Spawn a single `<entity>` TSX blueprint (auto-cleaned on plugin `unuse`) */
     spawn(blueprint: BlueprintNode, options?: SpawnOptions): Entity;
@@ -41,6 +47,16 @@ export interface PluginScope {
         listener: (payload: Readonly<P>, record: EventRecord<P>) => void,
     ): () => void;
 
+    /**
+     * Register a lightweight presentation effect (`PRE_RENDER`, `realm: 'render'`, `when: 'hasEvents'`,
+     * `ReadonlyWorld`, built-in `cooldownMs` / `maxPerFrame` / `group` toggle, auto-cleaned on `unuse`).
+     */
+    effect<P extends object>(
+        channel: EventChannel<P>,
+        run: (payload: Readonly<P>, ctx: EffectRunContext) => void,
+        opts?: EffectOptions<P>,
+    ): this;
+
     /** Register a schema-validated command on `CommandBus` (auto-unregistered on `unuse`) */
     command<A>(def: CommandDef<A>): this;
 
@@ -50,6 +66,14 @@ export interface PluginScope {
     require<T>(key: ResourceKey<T>): T;
     /** Read an optional service resource */
     get<T>(key: ResourceKey<T>): T | undefined;
+    /** Symmetric alias of `provide()` matching `SceneContext.setResource()` */
+    setResource<T>(key: ResourceKey<T>, value: T): this;
+    /** Symmetric alias of `require()` matching `SceneContext.requireResource()` */
+    requireResource<T>(key: ResourceKey<T>): T;
+    /** Symmetric alias of `get()` matching `SceneContext.getResource()` */
+    getResource<T>(key: ResourceKey<T>): T | undefined;
+    /** Removes a typed service resource (matching `SceneContext.deleteResource()`) */
+    deleteResource<T>(key: ResourceKey<T>): boolean;
 
     /** Register a rule into a composable `ExtensionPoint<F>` (auto-retracted on `unuse`) */
     extend<F>(point: ExtensionPoint<F>, fn: F): () => void;
@@ -66,13 +90,13 @@ export interface Plugin {
     readonly id: string;
     /** Plugin IDs that must already be installed before this plugin can be used */
     readonly requires?: readonly string[];
-    setup(ctx: PluginContext): void;
+    setup(ctx: PluginContext): void | (() => void);
 }
 
 export interface PluginSpec {
     readonly id: string;
     readonly requires?: readonly string[];
-    setup(ctx: PluginContext): void;
+    setup(ctx: PluginContext): void | (() => void);
 }
 
 /**
@@ -80,12 +104,13 @@ export interface PluginSpec {
  *
  * - Shorthand: `definePlugin('combat', (ctx) => { ... })`
  * - With dependencies: `definePlugin({ id: 'combat', requires: ['core'], setup(ctx) { ... } })`
+ * - Optional returned cleanup callback is registered automatically with `ctx.onDispose()`.
  */
-export function definePlugin(id: string, setup: (ctx: PluginContext) => void): Plugin;
+export function definePlugin(id: string, setup: (ctx: PluginContext) => void | (() => void)): Plugin;
 export function definePlugin(spec: PluginSpec): Plugin;
 export function definePlugin(
     idOrSpec: string | PluginSpec,
-    setup?: (ctx: PluginContext) => void,
+    setup?: (ctx: PluginContext) => void | (() => void),
 ): Plugin {
     if (typeof idOrSpec === 'string') {
         if (!setup) throw new Error(`[Vertecs] definePlugin("${idOrSpec}") requires a setup function.`);

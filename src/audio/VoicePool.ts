@@ -2,6 +2,7 @@ import type {
     AudioBackend,
     BackendVoice,
     DecodedBuffer,
+    Spatial3DParams,
     SubChannelKey,
 } from './AudioBackend';
 
@@ -38,6 +39,8 @@ export interface SfxOptions {
     loop?: boolean;
     /** Static pan in [-1, 1]. Ignored if setPan() is called later. */
     pan?: number;
+    /** Optional 3D world-space spatialization parameters. */
+    spatial?: Spatial3DParams;
     /**
      * Per-key minimum interval. If the same key was played within this many
      * ms, the call returns null (no voice spawned).
@@ -67,6 +70,7 @@ export interface VoiceHandle {
     stop(fadeMs?: number): void;
     setVolume(v: number): void;
     setPan(p: number): void;
+    setPosition(x: number, y: number, z: number): void;
     isPlaying(): boolean;
 }
 
@@ -158,6 +162,7 @@ export class VoicePool {
             pitch,
             volume: clamp01(opts.volume ?? 1),
             pan: clamp(opts.pan ?? 0, -1, 1),
+            spatial: opts.spatial,
             loop: !!opts.loop,
             fadeInMs: opts.fadeInMs ?? 0,
             onEnded: () => this.cleanup(id),
@@ -256,6 +261,7 @@ export class VoicePool {
             },
             setVolume: (v) => { if (r.alive) r.backendVoice.setVolume(clamp01(v)); },
             setPan:    (p) => { if (r.alive) r.backendVoice.setPan(clamp(p, -1, 1)); },
+            setPosition: (x, y, z) => { if (r.alive) r.backendVoice.setPosition?.(x, y, z); },
             isPlaying: () => r.alive,
         };
     }

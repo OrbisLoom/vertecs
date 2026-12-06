@@ -5,6 +5,8 @@ export type {
     PlaySpec,
     ChannelKey,
     SubChannelKey,
+    Spatial3DParams,
+    ListenerPose3D,
 } from './AudioBackend';
 export { CHANNEL_KEYS, SUB_CHANNEL_KEYS } from './AudioBackend';
 

@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="./assets/banner-light.svg" />
-    <img alt="Vertecs — 3D ECS & Stylized Three.js Game Engine" src="./assets/banner-dark.svg" width="100%" />
+    <img alt="Vertecs — AI 友好的 TypeScript 3D ECS 游戏引擎" src="./assets/banner-dark.svg" width="100%" />
   </picture>
 </p>
 
@@ -14,7 +14,7 @@
     <img src="https://img.shields.io/badge/license-MIT-0D9488?style=flat-square" alt="MIT License" />
   </a>
   <img src="https://img.shields.io/badge/TypeScript-5.4+-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Three.js-0.186+-0F172A?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js" />
+  <img src="https://img.shields.io/badge/Three.js-0.170+-0F172A?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js 0.170+" />
   <img src="https://img.shields.io/badge/node-%3E%3D20-16A34A?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node >= 20" />
 </p>
 
@@ -24,94 +24,97 @@
 
 ---
 
-**Vertecs**（*Vertex + ECS*）是一款独立的 TypeScript **3D ECS + 风格化 Three.js** 游戏引擎，面向确定性无头模拟、命令驱动状态变更、行星级地形流式生成，以及统一的 3D 场景与正交 UI 渲染。
+**Vertecs**（*Vertex + ECS*）是一款独立的 **AI 友好型 TypeScript 3D ECS 游戏引擎**，面向确定性无头模拟、Schema 校验命令变更、零依赖声明式 EC/UI TSX、语义 UI 自省，以及硬件亲和的智能自动合批渲染。
 
-运行时仅依赖 **`three`**，**零游戏业务耦合**；完整模拟内核可在 Node.js 中无头运行，便于高速单元测试、指令回放与服务端 / AI Agent 驱动。
+无头内核入口（`vertecs/core`）**零运行时依赖**，可在 Node.js 中脱离 DOM/WebGL 高速运行，天然适合 AI Agent 驱动、自动化回归测试与确定性指令回放；3D 渲染层（`vertecs`）兼容任意 **`three >= 0.170.0`**（支持 WebGL2 及可选 `vertecs/webgpu` 双后端），**零游戏业务耦合**。
 
-## 核心特性
+## 为什么面向 AI 友好
 
-- **确定性分阶段 ECS** — `World`、`Entity`、`Component`、`System`、强类型 `ResourceKey` 以及三段式 `FixedTimestep` 主循环（`INPUT` -> 固定 60Hz `PRE_PHYSICS..POST_PHYSICS` -> `PRE_RENDER..CLEANUP`）。
-- **渐进式微内核与热插拔插件** — `createGame()` 与 `definePlugin()` 统一 API、`PluginGroup.configure().without().with()` 差量装配、可组合 `ExtensionPoint<F>` 与零泄漏 `unuse()` 热卸载。
-- **层级事件树与自文档化 System 契约** — `createEvents()` / `event().sub()` 自动向下继承字段，单帧不可变 `EventBus`（含 `history` 与 `dump()` 因果追踪），`defineSystem()` 编译期 `reads`/`emits` 校验、`checkEventFlow()` 与 `planParallelWaves()`。
-- **零依赖 EC & UI TSX（`jsxImportSource: "vertecs"`）** — 统一声明 `<entity>` / `<c.* />` 实体原型与 `<panel>/<hbox>/<vbox>/<text>/<image>/<button>` 原生 UI，支持 `onClick={fn}` 直接回调与 `mountEntity()` / `mountUI()` 增量补丁（零 React/Hooks 负担）。
-- **可插拔 `RenderPipeline` 与 CPU/GPU 分线程底座** — 5 槽位渲染管线（`shadow → opaque → transparent → postProcess → uiOverlay`）、连续内存 `SoATable`（万级实体更新快 **27×**）、`Inline`/`Transfer`/`SharedMemory` 三模式 `FrameTransport` 与 `SimRunner`/`RenderBridge`。
-- **命令总线驱动（CommandBus）** — 基于声明式 `Schema` 校验的 `{ source, op, args }` 单一变更入口，支持权限分级（`play | debug | system`）、执行者解析与可回放 `CommandLog`。
-- **风格化 3D 渲染管线（`renderer/style-b`）** — 赛璐璐硬切受光、平滑法线外轮廓墨壳（`ink-hull`）、`SkyDome` 天空球、WebWorker 离线烘焙地形与 8SSEDT、`FarTrees` 远景公告板、遮挡镂空、雨雪天气与 `StyleRenderOrigin` 大世界原点重定位。
-- **行星世界原语** — 程序化球面 `PlanetWorld`（气候、河网、岛屿、岩礁、岩性与二进制 `riverNetCodec`）、`ExploreMap` 探索迷雾网格与 A* `gridPath` 寻路。
-- **统一正交 UI 与排版引擎** — `ThreeStage2D` + `UIManager` + 内置类 CSS Flex 排版引擎（`ui/layout/`）、九宫格面板、BMFont/MSDF 富文本与命中测试，与 3D 共享同一 Three.js 上下文。
-- **版本化分段存档与可卸载插件** — `SaveRegistry` 支持按段版本迁移（`version` + `migrate`）；`Owned<F>` 注册表支持按插件归属一键干净卸载。
+- **无头优先的确定性 ECS 内核（`vertecs/core`）** — `World`、`Entity`、`Component`、`defineComponent()`、`System`、强类型 `ResourceKey` 以及三段式 `FixedTimestep` 主循环（`INPUT` 每帧严格消费 1 次 -> 固定 60Hz `PRE_PHYSICS..POST_PHYSICS` -> `PRE_RENDER..CLEANUP`），在 Node.js 中以数百倍实时速度无头步进。
+- **Schema 校验 `CommandBus` 与 JSON Schema 导出** — 所有世界状态变更经由 `{ source, op, args }` 单一入口校验（内置 `S` Schema 构造器与 `toJsonSchema()`）、鉴权（`play | debug | system`）并记录，天然对齐 LLM Tool-Calling、MCP 协议与确定性回放。
+- **语义化 UI 树 + 零依赖 EC & UI TSX（`jsxImportSource: "vertecs"`）** — 同一套无 React 负担的声明式语法编写 `<entity>` / `<c.* />` 实体原型与 `<panel>/<hbox>/<vbox>/<text>/<image>/<button>` HUD（`mountEntity()` / `mountUI()` 增量零抖动更新），并通过 `collectUISemanticTree()` 与 `UIDomBridgeSystem` 向 AI 暴露结构化可操作 UI 树。
+- **自文档化 System DAG 与静态数据流校验** — `createEvents()` / `event().sub()` 强类型事件树、`defineSystem()` 编译期 `reads`/`emits` 声明、`analyzeEventFlow()` 与 `buildParallelWaves()`，在编写阶段即拦住隐式依赖与越权访问。
+- **插件化 `SceneHost` 与智能渲染层（`renderer/host`、`renderer/batching`）** — `SceneHost` 将 3D 场景也做成可插拔微内核（`use`/`unuse`/`inspect`），支持 WebGL2 与可选 WebGPU（`vertecs/webgpu`），配合 `RenderBatchPool`（`THREE.BatchedMesh` / `WEBGL_multi_draw`）、`MaterialTable` Uber-Batching、`bakeModelTemplate()`、`bakeSkinnedRig()` 与 `GpuProfile` / `AdaptiveRenderGovernor`。
+- **渐进式微内核与 CPU/GPU 分线程底座** — `createGame()` + `definePlugin()`、`PluginGroup.configure().without().with()`、零泄漏 `unuse()`、连续内存 `SoATable`（万级实体更新快 **27×**）与 `Inline`/`Transfer`/`SharedMemory` 三模式 `FrameTransport`。
+- **中立引擎基础能力（美术风格彻底与引擎解耦）** — 引擎本体不内置任何游戏专属画风；各游戏通过 `ScenePlugin` + `MaterialRegistry.setSolidMaterialFactory()` + `RenderBatchPool.setOutlineMaterialFactory()` 注入自己的 PBR / 赛璐璐 / 墨线 / 像素风着色扩展：
+  - **中立渲染原语与程序化骨骼（`renderer/core`、`renderer/procedural-rig`）** — 硬件位掩码 `RENDER_LAYERS`、`LightPool`、`ensureSmoothOutlineNormals()`、大世界浮点原点 `RenderOrigin`、解析二骨 IK / 肢体马达与 WebGL2 `WorldProfiler`。
+  - **行星世界原语（`world/`）** — 程序化球面 `PlanetWorld`、`ExploreMap` 探索迷雾网格与 A* `gridPath`。
+  - **统一正交 UI 与排版（`renderer/three2d` & `ui/`）** — `ThreeStage2D`、内置类 CSS 排版引擎（`ui/layout/`）、文本输入（`textInput`）、九宫格与 BMFont/MSDF 富文本。
+  - **版本化分段存档（`SaveRegistry`）** — 支持按段 `version` + `migrate` 迁移与浏览器空闲异步自动存档。
 
 ## 架构概览
 
 ```mermaid
 flowchart TB
-    Game["游戏玩法 / 插件"] --> App["ECS World · FixedTimestep · CommandBus"]
-    App --> Runtime["runtime3d (Owned 注册表 · SaveRegistry · RUNTIME_PRESENTATION 端口)"]
+    Game["游戏玩法 / AI Agent / 插件"] --> App["createGame · ECS World · FixedTimestep · CommandBus · EventBus · Semantic UI"]
+    App --> Core["vertecs/core (零 Three.js · 纯 Node 无头模拟与版本化存档)"]
     App --> Sim["world · environment · time · physics · input · audio"]
-    Runtime --> StyleB["renderer/style-b (赛璐璐光照 · Ink-Hull · Worker 烘焙 · 原点重定位)"]
-    Runtime --> UI["renderer/three2d & ui (ThreeStage2D · 排版引擎 · 富文本)"]
-    StyleB --> Three["Three.js"]
+    App --> Host["SceneHost · RenderPipeline · RenderBatchPool · MaterialTable · Procedural Rig"]
+    Host -. "游戏侧 ScenePlugin 注入" .-> StyleExt["游戏自定义画风扩展 (PBR / 赛璐璐 / 墨线 / 像素风 / 自定义 Shader)"]
+    App --> UI["renderer/three2d & ui (ThreeStage2D · 排版引擎 · 富文本)"]
+    Host --> Three["Three.js >= 0.170 (WebGL2 / 可选 WebGPU)"]
     UI --> Three
 ```
 
-完整分层规范、端口契约与引擎不变量请见 **[docs/architecture.md](./docs/architecture.md)**。
+完整分层规范与引擎不变量请见 **[docs/architecture.md](./docs/architecture.md)**。
+
+## 安装
+
+```bash
+npm install vertecs three
+# 如仅需无头核心（从 'vertecs/core' 导入时零 Three.js 依赖）：
+npm install vertecs
+```
 
 ## 快速开始
 
 ```ts
 import {
-    World,
-    Component,
-    System,
-    SystemPhase,
-    FixedTimestep,
-    CommandBus,
+    createGame,
+    defineComponent,
+    defineSystem,
+    S,
     SaveRegistry,
     memoryStore,
-} from 'vertecs';
+} from 'vertecs/core';
 
-class Position extends Component {
-    constructor(public x = 0, public y = 0) { super(); }
-}
+const Position = defineComponent('Position', { x: 0, y: 0 });
+const Velocity = defineComponent('Velocity', { vx: 1, vy: 0 });
 
-class Velocity extends Component {
-    constructor(public vx = 1, public vy = 0) { super(); }
-}
-
-class MoveSystem extends System {
-    override update(dt: number): void {
-        for (const entity of this.world.queryEntities(Position, Velocity)) {
+const MoveSystem = defineSystem({
+    name: 'MoveSystem',
+    phase: 'physics',
+    run({ world, dt }) {
+        for (const entity of world.queryEntities(Position, Velocity)) {
             const pos = entity.getComponent(Position)!;
             const vel = entity.getComponent(Velocity)!;
             pos.x += vel.vx * dt;
             pos.y += vel.vy * dt;
         }
-    }
-}
+    },
+});
 
-// 1. 装配 World 与 System
-const world = new World();
-const actor = world.createEntity('scout');
-actor.addComponent(new Position(0, 0));
-actor.addComponent(new Velocity(2, 0));
-world.addSystem(new MoveSystem(), SystemPhase.PHYSICS, 0);
+// 1. 装配游戏与实体（纯 Node.js 无头运行，无需 DOM / WebGL）
+const game = createGame({ fixedDt: 1 / 60 });
+const actor = game.world.createEntity('scout');
+actor.addComponent(new Position({ x: 0, y: 0 }));
+actor.addComponent(new Velocity({ vx: 2, vy: 0 }));
+game.world.addSystem(MoveSystem);
 
-// 2. 注册带 Schema 校验的命令
-const bus = new CommandBus(world);
-bus.define({
+// 2. 注册带 Schema 校验的命令（直接适配 UI、AI Agent 与指令回放）
+game.commands.define({
     op: 'actor.boost',
     summary: '提升水平移动速度',
-    args: { t: 'obj', props: { delta: { t: 'num' } } },
+    args: S.obj({ delta: S.num({ min: -10, max: 10 }) }),
     handler: ({ delta }: { delta: number }) => {
         actor.getComponent(Velocity)!.vx += delta;
         return { ok: true };
     },
 });
-bus.dispatch({ source: 'player:1', op: 'actor.boost', args: { delta: 3 } });
+game.commands.dispatch({ source: 'player:1', op: 'actor.boost', args: { delta: 3 } });
 
 // 3. 固定 60Hz 确定性步进
-const loop = new FixedTimestep({ fixedDt: 1 / 60 });
-loop.step(world, 1 / 60); // pos.x === 5 / 60
+game.step(1 / 60); // pos.x === 5 / 60
 
 // 4. 分段版本化存档
 const saves = new SaveRegistry('slot-1', memoryStore());
@@ -127,15 +130,48 @@ saves.save();
 
 | 模块 | 职责 |
 | --- | --- |
-| `src/core/` | `World`、`Entity`、`Component`、`System`、`ResourceKey`、`FixedTimestep`、`CommandBus`、`Schema` |
-| `src/jsx/` | 零依赖 EC TSX 运行时（`vertecs/jsx-runtime`）、`component()` / `components()`（`c.*`）、`spawn`、`spawnAll`、`mountEntity` 增量更新 |
-| `src/world/` | `PlanetWorld`、`ExploreMap` 探索迷雾、A* `gridPath`、`riverNetCodec`、`MapDocument`、`WorldTransitionSystem` |
-| `src/renderer/style-b/` | 风格化 3D 管线：`StyleConfig`、`StyleRenderContext`、赛璐璐光照、`ink-hull`、`SkyDome`、地形 Worker、`FarTrees`、`StyleRenderOrigin` |
-| `src/renderer/three2d/` & `src/ui/` | `ThreeStage2D`、`UIManager`、内置 Flex 排版引擎（`ui/layout/`）、九宫格、主题与交互命中测试 |
-| `src/runtime3d/` | `installRuntimeCore`、`Owned<F>` 组合注册表、`RUNTIME_PRESENTATION` 表现端口、版本化 `SaveRegistry`、骨骼 `RigInstance` |
+| `src/core/`（`vertecs/core`） | `World`、`Entity`、`Component`、`defineComponent`、`defineSystem`（DAG）、`FixedTimestep`、`CommandBus`、`Schema (S)`、`EventBus`、`SoATable` |
+| `src/app/` & `src/runtime/` | `createGame()`、`definePlugin()`、`PluginGroup`、`ExtensionPoint<F>`、`SimRunner`、`RenderBridge`、`FrameTransport` |
+| `src/jsx/`（`vertecs/jsx-runtime`） | 零依赖 EC TSX 运行时、`component()` / `components()`（`c.*`）、`spawn`、`spawnAll`、`mountEntity` 增量更新 |
+| `src/renderer/host/` & `src/renderer/batching/` | 默认中立的 `SceneHost` 场景插件微内核、WebGL2/可选 WebGPU（`vertecs/webgpu`）、`RenderPipeline`、`RenderBatchPool`、`MaterialTable`/`MaterialRegistry`、`bakeModelTemplate`、`bakeSkinnedRig`、`GpuProfile`、`AdaptiveRenderGovernor` |
+| `src/renderer/core/` & `procedural-rig/` | `RENDER_LAYERS`、`LightPool`、`ensureSmoothOutlineNormals()`、`RenderOrigin`、`WorldProfiler`、解析二骨 IK 与肢体马达 |
+| `src/renderer/three2d/` & `src/ui/` | `ThreeStage2D`、`UIManager`、UI TSX（`mountUI`/`patchUI`）、语义化 UI 树与 `UIDomBridgeSystem`、内置 Flex 排版（`ui/layout/`）、`textInput`、九宫格 |
+| `src/runtime3d/` | 版本化 `SaveRegistry`、独立 GLB / 骨骼 `RigInstance` / 风场 / 装饰物加载器（`runtime3d/loaders/`） |
+| `src/world/` | `PlanetWorld`、`ExploreMap` 探索迷雾、A* `gridPath`、`riverNetCodec` |
 | `src/input/` & `src/audio/` | 动作映射输入、手势、视口缓存；多通道 WebAudio 混音器、声道池与 BGM 控制器 |
-| `src/time/` & `src/environment/` | `WorldClock`、历法季节、`ClimateEnvironment`、ODE `SoilHydrology` 土壤水文与风场 |
-| `src/text/` · `src/physics/` · `src/flora/` | BMFont/MSDF 富文本与特效、空间哈希物理碰撞、程序化植被几何 |
+| `src/time/` · `src/environment/` · `src/text/` · `src/physics/` | `WorldClock`、历法季节、`ClimateEnvironment`、ODE `SoilHydrology`、BMFont/MSDF 富文本、空间哈希物理 |
+
+## 性能基准（当前实测配置）
+
+> **测试平台**：Intel Core i7-14700K (20核28线程) · 64 GB RAM · NVIDIA GeForce RTX 5090 D · Windows 11 · Node.js `v24.22.1` · Chrome `158`（1280×720，每项均独立重启全新 Chrome 进程与临时 Profile）
+
+### 1. 引擎内核微基准（`npm run bench`）
+
+| 基准项 | 耗时 (`µs/op`) | 吞吐 (`ops/sec`) | 说明 |
+| --- | ---: | ---: | --- |
+| 10,000 实体更新（`SoATable` `Float32Array`） | **`15.74 µs`** | **`63,547`** | 比传统 JS 组件对象（`407.56 µs`）快 **25.9×** |
+| 10k SoA 帧提交 + 拉取（`InlineTransport`） | **`1.58 µs`** | **`633,112`** | 单线程零拷贝提交 |
+| 10k SoA 帧提交 + 拉取（`SharedMemoryTransport`） | **`5.30 µs`** | **`188,750`** | 跨 Worker `SharedArrayBuffer` 同步 |
+| 50 个 `hasEvents` 系统空帧快路径 | **`0.56 µs`** | **`1,784,599`** | 无事件时 O(1) 跳过 |
+| 插件热插拔周期（`use` + `unuse`） | **`3.23 µs`** | **`309,684`** | 零泄漏动态挂载/卸载 |
+| 37 节点 UI 增量更新（`mountUI().update()`） | **`21.98 µs`** | **`45,502`** | 比全量重建（`54.39 µs`）快 **2.47×** |
+| 1,000 事件/帧（3 级继承 `ev.*` `EventBus`） | **`52.16 µs`** | **`19,171`** | 强类型发射 + 读取 + 帧末清空 |
+| 100 实体 Keyed EC TSX 增量协调（`mountEntity`） | **`101.26 µs`** | **`9,876`** | 无 React 负担的原地组件 Patch |
+
+### 2. 真实多系统 3D 游戏重构实测（严格同版 Three.js 渲染后端）
+
+- **[Cinderwatch](https://github.com/kevintngo/cinderwatch)（19 子系统 3D 塔防 · 锁定同后端 `three@0.170.0` WebGL2）**：从 19 个全局脚本（83 个 `InstancedMesh` + 52 个地形/水体 Mesh）重构为无头 Vertecs ECS + `CommandBus` + 24 条 `EventBus` + 5 个 `BatchedMesh` 硬件合批池（静态画面 **94.45%** 逐比特 0 误差，`glErr = 0`）：
+
+| 测试场景（1280×720，`three@0.170.0`） | 原版 Original | **Vertecs 重构版** | 变化 |
+| --- | ---: | ---: | ---: |
+| **Gzip / 解压后包体** | `291.9 kB` / `1,090.2 kB` | **`269.3 kB`** / **`879.9 kB`** | **`-7.7%`** / **`-19.3%`** |
+| **纯 Node 无头模拟（95s 完整 4 波战斗）** | 不支持（强绑定 DOM/WebGL） | **`289 ms`（329× 实时）** | 同种子 100% Bit-Exact 复现 |
+| **Wave 4 · 原速 1× · NoVSync** | `1,442.7` FPS（`1%L 605.8`，`161.3 DC`） | **`1,610.2` FPS**（`1%L 713.0`，**`42.9 DC`**） | **`+11.6%` FPS · `+17.7%` 1%L · `-73.4%` DC** |
+| **Wave 5 Boss · 4× 弱 CPU · NoVSync** | `193.0` FPS（`1%L 131.4`，`0.1%L 96.2`，`225.4 DC`，峰值 `316`） | **`224.0` FPS**（`1%L 157.7`，`0.1%L 149.3`，**`42.0 DC`**，峰值 `47`） | **`+16.1%` FPS · `+55.2%` 0.1%L · `-81.4%` DC** |
+| **120Hz VSync 游玩 · 4× 弱 CPU** | `118.4` FPS（`1%L 51.0`，`0.1%L 20.0`） | **`120.0` FPS**（`1%L 118.2`，`0.1%L 117.6`） | **`+131.8%` 1%L · `+488.0%` 0.1%L** |
+| **10 秒连续战斗堆内存斜率** | `+3.75 MB/min` | **`+1.01 MB/min`** | **`-73.1%` GC 增长** |
+
+- **Saltline（3D 场景 Demo · 同后端 `three@0.180.0`，同 242 DC）**：架构零损耗（`623.4 vs 620.4 FPS`，`0.1% Low 259.7 vs 231.2` **+12%**，全部 4 组冷/热着色器启动均快于原版），且通过 `__VERTECS_BACKEND__: "webgl"` 编译期裁剪可将纯 WebGL2 PBR 包体压至 `190.3 kB` gzip（零 `three/webgpu` 冗余）。
 
 ## 开发命令
 
@@ -143,6 +179,7 @@ saves.save();
 npm install
 npm run typecheck   # 严格 TypeScript 类型检查（含 TSX 单测）
 npm test            # 引擎独立 Vitest 单测
+npm run build       # 编译多入口 ESM 产物（dist/）与完整 .d.ts 类型声明
 npm run bench       # 核心 ECS / TSX / 事件树 / 插件热插拔性能基准
 npm run check       # 串联执行 typecheck 与 test
 ```

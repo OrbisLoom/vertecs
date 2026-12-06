@@ -2,6 +2,9 @@
 export { World } from './core/World';
 export { Entity } from './core/Entity';
 export { Component } from './core/Component';
+export type { ComponentJsxDataProps } from './core/Component';
+export { defineComponent, DEFINED_COMPONENT } from './core/defineComponent';
+export type { DefinedComponentClass, ComponentInstance } from './core/defineComponent';
 export { System } from './core/System';
 export { GameLoop } from './core/GameLoop';
 export { FixedTimestep } from './core/FixedTimestep';
@@ -12,10 +15,17 @@ export { createResourceKey } from './core/Resources';
 export type { ResourceKey } from './core/Resources';
 export { CommandBus, COMMAND_BUS, COMMAND_EVENT } from './core/CommandBus';
 export type { GameCommand, CommandResult, CommandHandler, CommandEvent, CommandDef, CommandCtx, CommandInfo } from './core/CommandBus';
+export { S, check as validateSchema, toJsonSchema } from './core/schema';
+export type { Schema } from './core/schema';
 export { EventBus, createEvents, event, isEventChannel, eventPathMatches } from './core/EventBus';
 export type { EventChannel, EventSpec, EventTree, EventRecord, EventObserveOptions } from './core/EventBus';
 export {
     defineSystem,
+    defineEffect,
+    EFFECT_GROUPS,
+    setEffectGroupEnabled,
+    isEffectGroupEnabled,
+    sortSystemsWithOrdering,
     DeclaredSystem,
     resolvePhase,
     phaseLabel,
@@ -25,6 +35,10 @@ export {
     formatEventFlow,
 } from './core/defineSystem';
 export type {
+    ReadonlyWorld,
+    EffectRunContext,
+    EffectOptions,
+    OrderableSystemEntry,
     PhaseName,
     SystemRealm,
     SystemAccess,
@@ -32,6 +46,7 @@ export type {
     SystemDefinition,
     SystemMeta,
     SystemReads,
+    SystemEmitsInput,
     SystemEmitters,
     SystemRunContext,
     ScheduledSystemInfo,
@@ -45,10 +60,16 @@ export { SoATable, defineSoATable } from './core/SoATable';
 export type { SoAFieldType, SoASchema, SoAColumns, SoARowInput, SoATableOptions } from './core/SoATable';
 export * from './runtime';
 
-// ── Math & Utils ──
+// ── Math, 3D Primitives & Utils ──
 export { Vec2 } from './math/Vec2';
+export { Vec3 } from './math/Vec3';
 export { AABB } from './math/AABB';
+export { AABB3D } from './math/AABB3D';
 export * from './math/MathUtils';
+export { Transform2D } from './components/Transform2D';
+export { Transform3D } from './components/Transform3D';
+export { Camera3D } from './components/Camera3D';
+export type { Camera3DProjection } from './components/Camera3D';
 export { EventEmitter } from './utils/EventEmitter';
 export { ObjectPool } from './utils/ObjectPool';
 export { IdGenerator } from './utils/IdGenerator';
@@ -81,8 +102,15 @@ export type { Walkable, CellCost } from './world/gridPath';
 
 // ── Input, Audio, Text, UI ──
 export { InputManager } from './input/InputManager';
+export type { InputSource } from './input/InputSource';
+export type { PointerSource, DragState, MouseButton } from './input/PointerSource';
+export { KeyboardSource } from './input/KeyboardSource';
+export { DOMInputSource } from './input/DOMInputSource';
 export { getCachedRect, invalidateCachedRect } from './input/viewport';
-export { AudioService } from './audio/AudioService';
+export { AudioService, bufferProviderFromAssetLoader } from './audio/AudioService';
+export { WebAudioBackend } from './audio/WebAudioBackend';
+export { MockAudioBackend } from './audio/MockAudioBackend';
+export type { Spatial3DParams, ListenerPose3D, AudioBackend, DecodedBuffer } from './audio/AudioBackend';
 export { UIManager } from './ui/UIManager';
 export { buildUI, destroyUI, findUI } from './ui/builder';
 export { mountUI, patchUI } from './ui/reconcile';
@@ -95,15 +123,23 @@ export { UIInteractComponent } from './components/UIInteract';
 export type { UIEventHandler, UIEventKind, UIEventPayload } from './components/UIInteract';
 export { layoutTree, measure as measureUI } from './ui/layout';
 export type { LayoutNode, Box as UIBox, Size as UILayoutSize, Anchor9 } from './ui/layout';
+export { NativeTextInputController } from './ui/textInput';
+export type { NativeTextFieldConfig } from './ui/textInput';
 
-// ── Renderer & Runtime3D ──
+// ── Renderer & Asset Loaders ──
+export * from './renderer/core';
 export * from './renderer/stage';
+export * from './renderer/batching';
+export * from './renderer/host';
+export * from './renderer/procedural-rig';
 export * from './renderer/three2d';
 export * from './renderer/overlayGlsl';
-export * from './runtime3d/presentation';
 export * from './runtime3d/assets';
-export { createStyleConfig, createStyleRenderContext } from './renderer/style-b/context';
-export type { StyleConfig, StyleRenderContext } from './renderer/style-b/context';
+
+export { collectUISemanticTree } from './ui/semanticTree';
+export type { UISemanticNode, UISemanticRole } from './ui/semanticTree';
+export { UIDomBridgeSystem } from './systems/UIDomBridgeSystem';
+export type { UIDomBridgeOptions, UIDomBridgeMode, GlobalUIDebugHandle } from './systems/UIDomBridgeSystem';
 
 // ── Declarative EC TSX ──
 export * from './jsx';

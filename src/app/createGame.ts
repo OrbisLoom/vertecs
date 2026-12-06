@@ -1,12 +1,16 @@
 import { World } from '../core/World';
+import { System } from '../core/System';
 import { FixedTimestep, type FixedTimestepResult } from '../core/FixedTimestep';
 import { CommandBus, COMMAND_BUS, type CommandDef } from '../core/CommandBus';
 import type { EventBus, EventChannel, EventRecord } from '../core/EventBus';
 import type { Entity } from '../core/Entity';
 import type { ResourceKey } from '../core/Resources';
 import {
+    defineEffect,
     defineSystem,
     isSystemDefinition,
+    type EffectOptions,
+    type EffectRunContext,
     type EventFlowIssue,
     type ParallelWave,
     type SystemConfig,
@@ -30,10 +34,20 @@ import {
 } from './plugin';
 
 export interface CreateGameOptions {
-    /** Fixed simulation step in seconds (default: `1 / 60`) */
+    /**
+     * Loop stepping strategy:
+     * - `'variable'` (default unless fixed-step options are provided): runs all phases exactly once per `step(dt)` with `dt` clamped to `maxVariableDt` (zero catch-up spikes).
+     * - `'fixed'`: runs `PRE_PHYSICS..POST_PHYSICS` at constant `fixedDt` for deterministic sync/replay.
+     */
+    timestep?: 'fixed' | 'variable';
+    /** Fixed simulation step in seconds when `timestep === 'fixed'` (default: `1 / 60`) */
     fixedDt?: number;
-    /** Max fixed sim sub-steps per frame to prevent spiral-of-death (default: `5`) */
+    /** Max clamped dt in seconds when `timestep === 'variable'` (default: `0.05`) */
+    maxVariableDt?: number;
+    /** Max fixed sim sub-steps per frame to prevent spiral-of-death (default: `2` in browser, `5` headless) */
     maxSubSteps?: number;
+    /** Wall-clock budget (ms) for catch-up sim sub-steps after 1 step runs (default: `8` in browser, `Infinity` headless) */
+    maxFrameSimMs?: number;
     /** Initial plugins or plugin groups to install immediately */
     plugins?: readonly (Plugin | PluginGroup)[];
     /** Existing `World` instance to wrap (optional) */
@@ -78,19 +92,22 @@ export interface Game extends PluginScope {
     destroy(): void;
 }
 
-interface InstalledPluginRecord {
-    readonly plugin: Plugin;
+export interface PluginScopeRecord {
     readonly disposers: (() => void)[];
     readonly spawnedEntities: Entity[];
     readonly mountedTrees: MountedEntity[];
     readonly providedResources: { key: ResourceKey<unknown>; value: unknown }[];
 }
 
-function createScope(
+interface InstalledPluginRecord extends PluginScopeRecord {
+    readonly plugin: Plugin;
+}
+
+export function createPluginScope(
     world: World,
     commands: CommandBus,
     owner: string,
-    record: InstalledPluginRecord | null,
+    record: PluginScopeRecord | null,
 ): PluginContext {
     const scope: PluginContext = {
         pluginId: owner,
@@ -99,12 +116,18 @@ function createScope(
         commands,
 
         system(
-            nameOrDef: string | SystemDefinition<any, any>,
+            nameOrDef: string | SystemDefinition<any, any> | SystemConfig<any, any> | System,
             config?: Omit<SystemConfig<any, any>, 'name'>,
         ) {
+            if (nameOrDef instanceof System) {
+                world.addSystem(nameOrDef, undefined, undefined, owner);
+                return scope;
+            }
             const def = isSystemDefinition(nameOrDef)
                 ? nameOrDef
-                : defineSystem({ ...(config as Omit<SystemConfig<any, any>, 'name'>), name: nameOrDef });
+                : typeof nameOrDef === 'string'
+                    ? defineSystem({ ...(config as Omit<SystemConfig<any, any>, 'name'>), name: nameOrDef })
+                    : defineSystem(nameOrDef);
             world.addSystem(def, undefined, undefined, owner);
             return scope;
         },
@@ -134,6 +157,15 @@ function createScope(
             return world.events.onChannel(channel, listener, { owner });
         },
 
+        effect<P extends object>(
+            channel: EventChannel<P>,
+            run: (payload: Readonly<P>, ctx: EffectRunContext) => void,
+            opts?: EffectOptions<P>,
+        ) {
+            world.addSystem(defineEffect(channel, run, opts), undefined, undefined, owner);
+            return scope;
+        },
+
         command<A>(def: CommandDef<A>) {
             commands.define(def, owner);
             return scope;
@@ -153,6 +185,24 @@ function createScope(
             return world.getResource(key);
         },
 
+        setResource<T>(key: ResourceKey<T>, value: T) {
+            return scope.provide(key, value);
+        },
+
+        requireResource<T>(key: ResourceKey<T>): T {
+            return world.requireResource(key);
+        },
+
+        getResource<T>(key: ResourceKey<T>): T | undefined {
+            return world.getResource(key);
+        },
+
+        deleteResource<T>(key: ResourceKey<T>): boolean {
+            if (!world.hasResource(key)) return false;
+            world.removeResource(key);
+            return true;
+        },
+
         extend<F>(point: ExtensionPoint<F>, fn: F): () => void {
             const dispose = point.add(fn, owner);
             record?.disposers.push(dispose);
@@ -167,6 +217,27 @@ function createScope(
     return scope;
 }
 
+export function disposePluginScope(world: World, commands: CommandBus | undefined, owner: string, rec: PluginScopeRecord): void {
+    for (let i = rec.disposers.length - 1; i >= 0; i--) {
+        rec.disposers[i]();
+    }
+    for (const m of rec.mountedTrees) m.destroy();
+    for (const e of rec.spawnedEntities) {
+        if (e.active) {
+            e.active = false;
+            world.destroyEntity(e.id);
+        }
+    }
+    world.removeSystemsByOwner(owner);
+    world.events.offByOwner(owner);
+    commands?.unregisterOwner(owner);
+    for (const { key, value } of rec.providedResources) {
+        if (world.getResource(key) === value) {
+            world.removeResource(key);
+        }
+    }
+}
+
 /**
  * Create a batteries-included Vertecs Game microkernel.
  *
@@ -174,9 +245,16 @@ function createScope(
  */
 export function createGame(options: CreateGameOptions = {}): Game {
     const world = options.world ?? new World();
+    const isBrowser = typeof window !== 'undefined';
+    const hasExplicitFixedOpt =
+        options.fixedDt !== undefined || options.maxSubSteps !== undefined || options.maxFrameSimMs !== undefined;
+    const timestepMode = options.timestep ?? (hasExplicitFixedOpt ? 'fixed' : 'variable');
+    const maxVariableDt = options.maxVariableDt ?? 0.05;
+    const variableResult: FixedTimestepResult = { simSteps: 1, alpha: 0 };
     const loop = new FixedTimestep({
         fixedDt: options.fixedDt,
-        maxSubSteps: options.maxSubSteps,
+        maxSubSteps: options.maxSubSteps ?? (isBrowser ? 2 : 5),
+        maxFrameSimMs: options.maxFrameSimMs ?? (isBrowser ? 8 : Infinity),
     });
     const commands = world.getResource(COMMAND_BUS) ?? new CommandBus(world);
     if (!world.hasResource(COMMAND_BUS)) {
@@ -191,7 +269,7 @@ export function createGame(options: CreateGameOptions = {}): Game {
         mountedTrees: [],
         providedResources: [],
     };
-    const rootScope = createScope(world, commands, '__root__', rootRecord);
+    const rootScope = createPluginScope(world, commands, '__root__', rootRecord);
 
     const installed = new Map<string, InstalledPluginRecord>();
     const installOrder: string[] = [];
@@ -217,13 +295,14 @@ export function createGame(options: CreateGameOptions = {}): Game {
             mountedTrees: [],
             providedResources: [],
         };
-        const ctx = createScope(world, commands, plugin.id, rec);
+        const ctx = createPluginScope(world, commands, plugin.id, rec);
 
         // Register before setup so re-entrant `hasPlugin` sees it, rollback cleanly if setup throws
         installed.set(plugin.id, rec);
         installOrder.push(plugin.id);
         try {
-            plugin.setup(ctx);
+            const cleanup = plugin.setup(ctx);
+            if (typeof cleanup === 'function') rec.disposers.push(cleanup);
         } catch (err) {
             teardownPlugin(plugin.id, { force: true });
             throw err;
@@ -245,28 +324,7 @@ export function createGame(options: CreateGameOptions = {}): Game {
             }
         }
 
-        // 1. Custom disposers (in reverse order, e.g. GPU/Pass cleanup, extension points)
-        for (let i = rec.disposers.length - 1; i >= 0; i--) {
-            rec.disposers[i]();
-        }
-        // 2. Mounted TSX entity trees & spawned entities
-        for (const m of rec.mountedTrees) m.destroy();
-        for (const e of rec.spawnedEntities) {
-            if (e.active) {
-                e.active = false;
-                world.destroyEntity(e.id);
-            }
-        }
-        // 3. Systems, event observers, and commands owned by this plugin
-        world.removeSystemsByOwner(pluginId);
-        world.events.offByOwner(pluginId);
-        commands.unregisterOwner(pluginId);
-        // 4. Resources still holding the exact value provided by this plugin
-        for (const { key, value } of rec.providedResources) {
-            if (world.getResource(key) === value) {
-                world.removeResource(key);
-            }
-        }
+        disposePluginScope(world, commands, pluginId, rec);
 
         installed.delete(pluginId);
         const idx = installOrder.indexOf(pluginId);
@@ -292,6 +350,10 @@ export function createGame(options: CreateGameOptions = {}): Game {
         spawnAll: (bp, opts) => rootScope.spawnAll(bp, opts),
         mount: (bp, opts) => rootScope.mount(bp, opts),
         on: (ch, fn) => rootScope.on(ch, fn),
+        effect(ch, fn, opts) {
+            rootScope.effect(ch, fn, opts);
+            return game;
+        },
         command(def) {
             rootScope.command(def);
             return game;
@@ -300,8 +362,15 @@ export function createGame(options: CreateGameOptions = {}): Game {
             rootScope.provide(key, value);
             return game;
         },
+        setResource(key, value) {
+            rootScope.setResource(key, value);
+            return game;
+        },
         require: (key) => rootScope.require(key),
+        requireResource: (key) => rootScope.requireResource(key),
         get: (key) => rootScope.get(key),
+        getResource: (key) => rootScope.getResource(key),
+        deleteResource: (key) => rootScope.deleteResource(key),
         extend: (point, fn) => rootScope.extend(point, fn),
         onDispose(fn) {
             rootScope.onDispose(fn);
@@ -326,6 +395,11 @@ export function createGame(options: CreateGameOptions = {}): Game {
         },
 
         step(dt) {
+            if (timestepMode === 'variable') {
+                const clamped = dt <= 0 ? 0 : dt > maxVariableDt ? maxVariableDt : dt;
+                world.update(clamped);
+                return variableResult;
+            }
             return loop.step(world, dt);
         },
 

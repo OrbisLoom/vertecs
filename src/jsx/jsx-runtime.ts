@@ -166,8 +166,13 @@ export namespace JSX {
     /** Any valid TSX expression result in Vertecs */
     export type Element = BlueprintNode;
 
-    /** Allows direct `<SomeComponent ... />` class usage when it extends `Component` */
+    /** Allows direct `<SomeComponent ... />` class usage when it extends `Component` or comes from `defineComponent()` */
     export type ElementClass = Component;
+
+    /** Reads compile-time JSX prop contracts from `Component['__jsxProps']` so zero registration is needed */
+    export interface ElementAttributesProperty {
+        __jsxProps: {};
+    }
 
     /** Standard children attribute for `<entity>`, UI tags, and function components */
     export interface ElementChildrenAttribute {

@@ -1,6 +1,8 @@
 import type {
     AudioBackend,
     BackendVoice,
+    DecodedBuffer,
+    ListenerPose3D,
     PlaySpec,
     ChannelKey,
     SubChannelKey,
@@ -40,6 +42,8 @@ interface ChannelNodes {
 export class WebAudioBackend implements AudioBackend {
     private readonly ctx: AudioContext;
     private readonly nodes = new Map<ChannelKey, ChannelNodes>();
+    private convolver: ConvolverNode | null = null;
+    private reverbGain: GainNode | null = null;
     private installed = false;
 
     constructor(cfg: WebAudioBackendConfig) {
@@ -136,12 +140,31 @@ export class WebAudioBackend implements AudioBackend {
         source.playbackRate.value = spec.pitch;
 
         const gain = this.ctx.createGain();
-        const panner = this.ctx.createStereoPanner();
-        panner.pan.value = clamp(spec.pan, -1, 1);
+        let outputNode: AudioNode;
+        let stereoPanner: StereoPannerNode | null = null;
+        let panner3d: PannerNode | null = null;
+
+        if (spec.spatial && typeof this.ctx.createPanner === 'function') {
+            panner3d = this.ctx.createPanner();
+            panner3d.panningModel = 'HRTF';
+            panner3d.distanceModel = spec.spatial.distanceModel ?? 'inverse';
+            panner3d.refDistance = spec.spatial.refDistance ?? 2;
+            panner3d.maxDistance = spec.spatial.maxDistance ?? 80;
+            panner3d.rolloffFactor = spec.spatial.rolloffFactor ?? 1.2;
+            const t = this.ctx.currentTime;
+            panner3d.positionX.setValueAtTime(spec.spatial.x, t);
+            panner3d.positionY.setValueAtTime(spec.spatial.y, t);
+            panner3d.positionZ.setValueAtTime(spec.spatial.z, t);
+            outputNode = panner3d;
+        } else {
+            stereoPanner = this.ctx.createStereoPanner();
+            stereoPanner.pan.value = clamp(spec.pan, -1, 1);
+            outputNode = stereoPanner;
+        }
 
         source.connect(gain);
-        gain.connect(panner);
-        panner.connect(channelNodes.duckGain);
+        gain.connect(outputNode);
+        outputNode.connect(channelNodes.duckGain);
 
         const fadeIn = spec.fadeInMs ?? 0;
         const targetVolume = clamp01(spec.volume);
@@ -156,7 +179,7 @@ export class WebAudioBackend implements AudioBackend {
         const fireEnded = (): void => {
             if (endedFired) return;
             endedFired = true;
-            try { source.disconnect(); gain.disconnect(); panner.disconnect(); } catch { /* already gone */ }
+            try { source.disconnect(); gain.disconnect(); outputNode.disconnect(); } catch { /* already gone */ }
             spec.onEnded?.();
         };
         source.onended = fireEnded;
@@ -164,7 +187,14 @@ export class WebAudioBackend implements AudioBackend {
 
         return {
             setVolume: (v) => this.rampParam(gain.gain, clamp01(v), 30),
-            setPan:    (p) => this.rampParam(panner.pan, clamp(p, -1, 1), 30),
+            setPan:    (p) => { if (stereoPanner) this.rampParam(stereoPanner.pan, clamp(p, -1, 1), 30); },
+            setPosition: (x, y, z) => {
+                if (!panner3d) return;
+                const t = this.ctx.currentTime;
+                panner3d.positionX.setValueAtTime(x, t);
+                panner3d.positionY.setValueAtTime(y, t);
+                panner3d.positionZ.setValueAtTime(z, t);
+            },
             stop: (fadeMs) => {
                 if (endedFired) return;
                 if (fadeMs > 0) {
@@ -179,7 +209,56 @@ export class WebAudioBackend implements AudioBackend {
         };
     }
 
+    setListenerPose(pose: ListenerPose3D): void {
+        const l = this.ctx.listener;
+        if (!l) return;
+        const t = this.ctx.currentTime;
+        if ('positionX' in l && l.positionX) {
+            l.positionX.setValueAtTime(pose.x, t);
+            l.positionY.setValueAtTime(pose.y, t);
+            l.positionZ.setValueAtTime(pose.z, t);
+            l.forwardX.setValueAtTime(pose.forwardX ?? 0, t);
+            l.forwardY.setValueAtTime(pose.forwardY ?? 0, t);
+            l.forwardZ.setValueAtTime(pose.forwardZ ?? -1, t);
+            l.upX.setValueAtTime(pose.upX ?? 0, t);
+            l.upY.setValueAtTime(pose.upY ?? 1, t);
+            l.upZ.setValueAtTime(pose.upZ ?? 0, t);
+        } else {
+            l.setPosition?.(pose.x, pose.y, pose.z);
+            l.setOrientation?.(
+                pose.forwardX ?? 0, pose.forwardY ?? 0, pose.forwardZ ?? -1,
+                pose.upX ?? 0, pose.upY ?? 1, pose.upZ ?? 0,
+            );
+        }
+    }
+
+    setReverb(impulse: DecodedBuffer | null, wetGain = 0.25): void {
+        const master = this.nodes.get('master');
+        if (!master) return;
+        if (!impulse) {
+            if (this.reverbGain) this.rampParam(this.reverbGain.gain, 0, 40);
+            return;
+        }
+        if (!this.convolver && typeof this.ctx.createConvolver === 'function') {
+            this.convolver = this.ctx.createConvolver();
+            this.reverbGain = this.ctx.createGain();
+            this.reverbGain.gain.value = 0;
+            this.convolver.connect(this.reverbGain);
+            this.reverbGain.connect(master.volumeGain);
+            this.nodes.get('sfx')?.duckGain.connect(this.convolver);
+            this.nodes.get('ambient')?.duckGain.connect(this.convolver);
+        }
+        if (this.convolver && this.reverbGain) {
+            this.convolver.buffer = impulse as unknown as AudioBuffer;
+            this.rampParam(this.reverbGain.gain, clamp01(wetGain), 40);
+        }
+    }
+
     dispose(): void {
+        try { this.convolver?.disconnect(); } catch { /* */ }
+        try { this.reverbGain?.disconnect(); } catch { /* */ }
+        this.convolver = null;
+        this.reverbGain = null;
         for (const n of this.nodes.values()) {
             try { n.volumeGain.disconnect(); } catch { /* */ }
             try { n.duckGain.disconnect(); } catch { /* */ }

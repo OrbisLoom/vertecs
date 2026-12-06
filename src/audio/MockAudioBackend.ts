@@ -1,9 +1,11 @@
 import type {
     AudioBackend,
     BackendVoice,
+    DecodedBuffer,
     PlaySpec,
     ChannelKey,
     SubChannelKey,
+    ListenerPose3D,
 } from './AudioBackend';
 import { CHANNEL_KEYS } from './AudioBackend';
 
@@ -35,6 +37,7 @@ interface MockVoice {
     alive: boolean;
     volume: number;
     pan: number;
+    position: { x: number; y: number; z: number } | null;
     /** When stop() was called, the time at which onEnded should fire. */
     endsAt: number | null;
     /** Cleared after firing so callbacks aren't double-fired. */
@@ -48,6 +51,8 @@ export class MockAudioBackend implements AudioBackend {
     private readonly voices = new Map<number, MockVoice>();
     private contextSuspended = false;
     private unlocked = true;
+    private listenerPoseState: ListenerPose3D | null = null;
+    private reverbState: { impulse: DecodedBuffer | null; wetGain: number } = { impulse: null, wetGain: 0 };
 
     constructor() {
         for (const ch of CHANNEL_KEYS) {
@@ -78,11 +83,20 @@ export class MockAudioBackend implements AudioBackend {
      * removed from this list only after `processOnEnded` fires its callback
      * (which happens when the clock crosses `endsAt`).
      */
-    activeVoices(): readonly Readonly<Pick<MockVoice, 'id' | 'spec' | 'startedAt' | 'volume' | 'pan'>>[] {
+    activeVoices(): readonly Readonly<Pick<MockVoice, 'id' | 'spec' | 'startedAt' | 'volume' | 'pan' | 'position'>>[] {
         return [...this.voices.values()].map((v) => ({
             id: v.id, spec: v.spec, startedAt: v.startedAt,
             volume: v.volume, pan: v.pan,
+            position: v.position ? { ...v.position } : null,
         }));
+    }
+
+    listenerPose(): ListenerPose3D | null {
+        return this.listenerPoseState ? { ...this.listenerPoseState } : null;
+    }
+
+    reverb(): Readonly<{ impulse: DecodedBuffer | null; wetGain: number }> {
+        return { ...this.reverbState };
     }
 
     /** Effective channel gain after volume/mute/duck/suspend. */
@@ -159,6 +173,7 @@ export class MockAudioBackend implements AudioBackend {
             alive: true,
             volume: spec.volume,
             pan: spec.pan,
+            position: spec.spatial ? { x: spec.spatial.x, y: spec.spatial.y, z: spec.spatial.z } : null,
             endsAt: null,
             onEnded: spec.onEnded,
         };
@@ -171,6 +186,9 @@ export class MockAudioBackend implements AudioBackend {
             setPan: (p) => {
                 if (voice.alive) voice.pan = clamp(p, -1, 1);
             },
+            setPosition: (x, y, z) => {
+                if (voice.alive) voice.position = { x, y, z };
+            },
             stop: (fadeMs) => {
                 if (!voice.alive) return;
                 voice.alive = false;
@@ -181,6 +199,14 @@ export class MockAudioBackend implements AudioBackend {
                 }
             },
         };
+    }
+
+    setListenerPose(pose: ListenerPose3D): void {
+        this.listenerPoseState = { ...pose };
+    }
+
+    setReverb(impulse: DecodedBuffer | null, wetGain = 0.25): void {
+        this.reverbState = { impulse, wetGain: clamp01(wetGain) };
     }
 
     dispose(): void {

@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   check:
-    name: Typecheck & Test (Node ${{ matrix.node }})
+    name: Typecheck, Test & Build (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -35,3 +35,9 @@ jobs:
 
       - name: Run tests
         run: npm test
+
+      - name: Build ESM & Type Declarations
+        run: npm run build
+
+      - name: Smoke-test headless dist/core.js in Node
+        run: node -e "import('./dist/core.js').then(m => { const g = m.createGame(); if (!m.S || !g.world) process.exit(1); console.log('vertecs/core OK:', Object.keys(m).length, 'exports'); })"

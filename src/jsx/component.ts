@@ -1,6 +1,9 @@
 import { Component } from '../core/Component';
+import { DEFINED_COMPONENT } from '../core/defineComponent';
 import type { ComponentClass } from '../core/types';
 import { Transform2D } from '../components/Transform2D';
+import { Transform3D } from '../components/Transform3D';
+import { Camera3D } from '../components/Camera3D';
 import { CameraComponent } from '../components/Camera';
 import { SpriteComponent } from '../components/Sprite';
 import { TextComponent } from '../components/TextComponent';
@@ -22,9 +25,9 @@ type NonFunctionKeys<T> = {
     [K in keyof T]: T[K] extends (...args: never[]) => unknown ? never : K;
 }[keyof T];
 
-/** Writable data fields on a Component instance (excluding methods and entityId) */
+/** Writable data fields on a Component instance (excluding methods, entityId, and compile-time __jsxProps) */
 export type ComponentDataProps<T extends Component> = Partial<
-    Omit<Pick<T, NonFunctionKeys<T>>, 'entityId'>
+    Omit<Pick<T, NonFunctionKeys<T>>, 'entityId' | '__jsxProps'>
 >;
 
 /**
@@ -66,6 +69,10 @@ export function instantiateComponent<T extends Component>(
     ctor: ComponentClass<T>,
     props: Record<string, unknown>,
 ): T {
+    if ((ctor as unknown as Record<symbol, unknown>)[DEFINED_COMPONENT] === true) {
+        return new (ctor as new (arg?: unknown) => T)(props);
+    }
+
     const keys = Object.keys(props);
     if (keys.length === 0) {
         return new (ctor as new (arg?: unknown) => T)(hasExplicitConstructorParams(ctor) ? {} : undefined);
@@ -74,8 +81,16 @@ export function instantiateComponent<T extends Component>(
     if (hasExplicitConstructorParams(ctor)) {
         const inst = new (ctor as new (arg: unknown) => T)(props);
         // Guard against positional constructors like `constructor(public x = 0, public y = 0)`
-        const values = Object.values(inst as unknown as Record<string, unknown>);
-        if (!values.includes(props)) {
+        // or wrappers like `this.position = new Vec3(x, y, z)` where `props` leaks into a field.
+        let leaked = false;
+        for (const v of Object.values(inst as unknown as Record<string, unknown>)) {
+            if (v === props) { leaked = true; break; }
+            if (v !== null && typeof v === 'object' && Object.values(v as Record<string, unknown>).includes(props)) {
+                leaked = true;
+                break;
+            }
+        }
+        if (!leaked) {
             return inst;
         }
     }
@@ -220,6 +235,8 @@ const Transform2DTag = component<Transform2D, Transform2DProps>(
 export const c = {
     Transform2D: Transform2DTag,
     ...components({
+        Transform3D,
+        Camera3D,
         Camera: CameraComponent,
         Sprite: SpriteComponent,
         Text: TextComponent,

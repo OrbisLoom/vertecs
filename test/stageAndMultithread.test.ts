@@ -24,7 +24,7 @@ describe('Vertecs RenderPipeline (Pass Graph) & Plugin Hot-Swap', () => {
         const resized: string[] = [];
         const disposed: string[] = [];
 
-        const game = createGame()
+        const game = createGame({ timestep: 'fixed' })
             .use(createRenderPipelinePlugin({ width: 1280, height: 720, dpr: 2 }))
             .use(
                 createRenderPassPlugin('pass.shadow', 'shadow', () => ({

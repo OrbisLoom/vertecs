@@ -77,8 +77,12 @@ export class UIManager {
     private nineSlice!: NineSliceRenderSystem;
     private uiInput!: UIInputSystem;
     private clip!: UIClipSystem;
+    /** 当前悬停的交互 UI 节点（由 INPUT 阶段 UIInputSystem 每帧算好，没有 = null） */
+    get hoveredId(): EntityId | null { return this.uiInput?.hovered ?? null; }
     /** 当前按住的 UI 节点（没有 = null） */
     get pressedId(): EntityId | null { return this.uiInput?.pressed ?? null; }
+    /** UI 输入系统（供语义 DOM 镜像层与调试操作树派发真实点击/滚动） */
+    get inputSystem(): UIInputSystem { return this.uiInput; }
     private cleanupInput!: InputSystem;
 
     private initialized = false;

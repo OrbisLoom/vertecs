@@ -1,4 +1,5 @@
 import type { PointerSource, DragState, MouseButton } from './PointerSource';
+import { getCachedRect } from './viewport';
 
 /**
  * DOM 输入源 —— 把 pointer + wheel + 键盘按键事件翻译成规范帧输入。
@@ -39,7 +40,7 @@ export class DOMInputSource implements PointerSource {
 
     constructor(canvas: HTMLCanvasElement) {
         this.canvas = canvas;
-        canvas.addEventListener('pointermove', this.onMove);
+        canvas.addEventListener('pointermove', this.onMove, { passive: true });
         canvas.addEventListener('pointerdown', this.onDown);
         canvas.addEventListener('pointerup', this.onUp);
         canvas.addEventListener('pointerleave', this.onLeave);
@@ -48,7 +49,7 @@ export class DOMInputSource implements PointerSource {
     }
 
     private updateCoords(e: PointerEvent): void {
-        const rect = this.canvas.getBoundingClientRect();
+        const rect = getCachedRect(this.canvas);
         const newX = e.clientX - rect.left;
         const newY = e.clientY - rect.top;
         this.mouseX = newX;

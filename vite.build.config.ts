@@ -1,0 +1,29 @@
+import path from 'node:path';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    sourcemap: true,
+    target: 'es2021',
+    minify: false,
+    lib: {
+      entry: {
+        index: path.resolve(__dirname, 'src/index.ts'),
+        core: path.resolve(__dirname, 'src/core/entry.ts'),
+        webgpu: path.resolve(__dirname, 'src/renderer/host/webgpuEntry.ts'),
+        'jsx-runtime': path.resolve(__dirname, 'src/jsx-runtime.ts'),
+        'jsx-dev-runtime': path.resolve(__dirname, 'src/jsx-dev-runtime.ts'),
+      },
+      formats: ['es'],
+      fileName: (_format, entryName) => `${entryName}.js`,
+    },
+    rollupOptions: {
+      external: [/^three($|\/)/],
+      output: {
+        chunkFileNames: 'chunks/[name]-[hash].js',
+      },
+    },
+  },
+});

@@ -7,6 +7,8 @@ export {
 } from './RenderPipeline';
 export type {
     RenderSlot,
+    RenderPassGroup,
+    RenderPassCadence,
     RenderFrameContext,
     RenderPass,
     AddPassOptions,

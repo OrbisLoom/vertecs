@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
     World,
     Component,
+    defineComponent,
+    Transform3D,
+    Camera3D,
     Entity,
     c as engineC,
     component,
@@ -263,6 +266,111 @@ describe('Vertecs EC TSX runtime', () => {
             // @ts-expect-error Wrong prop type rejected
             const _badType = <c.Transform2D x="not-a-number" />;
             return [_badNest, _missingProp, _badType];
+        });
+    });
+
+    it('supports zero-extends defineComponent() and zero-registration direct TSX for all Component classes', () => {
+        // Zero `extends Component`, zero manual registration!
+        const EnemyTag = defineComponent('EnemyTag');
+        const Armor = defineComponent('Armor', { value: 50, max: 50 }, {
+            absorb(dmg: number): number {
+                const blocked = Math.min(this.value, dmg);
+                this.value -= blocked;
+                return dmg - blocked;
+            },
+        });
+        const ModelRef = defineComponent<{ id: string; scale?: number }>('ModelRef', { scale: 1 });
+        const Bag = defineComponent('Bag', { items: [] as string[] });
+
+        const world = new World();
+        const e1 = spawn(
+            world,
+            <entity name="raider-1">
+                <Transform3D x={10} y={2} z={-5} yaw={0.5} />
+                <Camera3D fov={75} active />
+                <Velocity vx={3} vy={4} />
+                <Shield amount={25} />
+                <Armor value={80} />
+                <ModelRef id="raider_rig" />
+                <Bag />
+                <EnemyTag />
+            </entity>,
+        );
+
+        const e2 = spawn(
+            world,
+            <entity name="raider-2">
+                <ModelRef id="raider_rig" scale={1.5} />
+                <Bag />
+            </entity>,
+        );
+
+        // Verify direct class TSX instantiation (Transform3D / Camera3D / positional Velocity / field Shield)
+        const tr = e1.getComponent(Transform3D)!;
+        expect(tr.x).toBe(10);
+        expect(tr.y).toBe(2);
+        expect(tr.z).toBe(-5);
+        expect(tr.yaw).toBeCloseTo(0.5);
+        expect(e1.getComponent(Camera3D)!.fov).toBe(75);
+        expect(e1.getComponent(Camera3D)!.active).toBe(true);
+        expect(e1.getComponent(Velocity)!.vx).toBe(3);
+        expect(e1.getComponent(Shield)!.amount).toBe(25);
+
+        // Verify defineComponent ECS query, methods, defaults, and displayName
+        expect(Armor.name).toBe('Armor');
+        expect(world.query(EnemyTag).length).toBe(1);
+        const armor = e1.getComponent(Armor)!;
+        expect(armor.value).toBe(80);
+        expect(armor.max).toBe(50);
+        expect(armor.absorb(30)).toBe(0);
+        expect(armor.value).toBe(50);
+
+        const m1 = e1.getComponent(ModelRef)!;
+        const m2 = e2.getComponent(ModelRef)!;
+        expect(m1.id).toBe('raider_rig');
+        expect(m1.scale).toBe(1);
+        expect(m2.scale).toBe(1.5);
+
+        // Verify cloned default arrays never alias across instances
+        e1.getComponent(Bag)!.items.push('medkit');
+        expect(e2.getComponent(Bag)!.items).toEqual([]);
+
+        // Verify imperative `new` works identically
+        const manualArmor = new Armor({ value: 120 });
+        expect(manualArmor.value).toBe(120);
+        expect(manualArmor.max).toBe(50);
+        expect(manualArmor instanceof Component).toBe(true);
+
+        // Verify mountEntity live patching on defineComponent + direct classes
+        const mounted = mountEntity(
+            world,
+            <entity name="live-actor">
+                <Transform3D x={1} y={2} z={3} />
+                <Armor value={40} />
+            </entity>,
+        );
+        mounted.update(
+            <entity name="live-actor">
+                <Transform3D x={9} y={8} z={7} />
+                <Armor value={15} />
+            </entity>,
+        );
+        expect(mounted.entity.getComponent(Transform3D)!.x).toBe(9);
+        expect(mounted.entity.getComponent(Armor)!.value).toBe(15);
+
+        // Compile-time TypeScript checks for zero-registration TSX & defineComponent
+        void (() => {
+            // @ts-expect-error Missing required prop `id` on defineComponent<{ id: string }>
+            const _missingId = <ModelRef />;
+            // @ts-expect-error Wrong prop type on defineComponent
+            const _badArmor = <Armor value="oops" />;
+            // @ts-expect-error Unknown prop on direct Component subclass
+            const _badField = <Transform3D nope={123} />;
+            // @ts-expect-error Children forbidden on defineComponent tag
+            const _badChild1 = <Armor value={10}><EnemyTag /></Armor>;
+            // @ts-expect-error Children forbidden on direct Component subclass
+            const _badChild2 = <Transform3D x={1}><EnemyTag /></Transform3D>;
+            return [_missingId, _badArmor, _badField, _badChild1, _badChild2];
         });
     });
 });

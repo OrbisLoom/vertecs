@@ -1,8 +1,8 @@
 /**
- * 参数格式（doc 70 §2.1）：命令参数的运行时校验 + 导出 JSON Schema（Agent 的工具清单用）。零依赖，够用就好。
+ * Zero-dependency command argument schema validation & JSON Schema (draft-07) export for AI agent tool lists.
  *
  *   const args = S.obj({ item: S.str(), n: S.int({ min: 1, optional: true }) });
- *   check(args, { item: 'log.pine', n: 0 })  // → 'n：至少 1'
+ *   check(args, { item: 'log.pine', n: 0 });
  */
 
 export type Schema =

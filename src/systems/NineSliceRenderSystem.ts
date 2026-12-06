@@ -18,6 +18,8 @@ interface Slot {
     layerId: string;
     /** 当前用的纹理 key；纹理还没加载（白块兜底）时为 ''，之后每帧重取（修 N3） */
     textureKey: string;
+    /** 当前用的 Texture2D 实例 id（同 key 热替换新纹理时立刻刷新，无需等 hover 切 key） */
+    textureId: number;
     skinInitialized: boolean;
     x: number;
     y: number;
@@ -52,6 +54,7 @@ export class NineSliceRenderSystem extends System {
         this.theme = theme;
         for (const slot of this.slots.values()) {
             slot.textureKey = '';
+            slot.textureId = -1;
             slot.skinInitialized = false;
         }
     }
@@ -105,7 +108,7 @@ export class NineSliceRenderSystem extends System {
             plane.visible = false;
             layer.container.addChild(plane);
             slot = {
-                plane, layerId: targetLayerId, textureKey: '', skinInitialized: false,
+                plane, layerId: targetLayerId, textureKey: '', textureId: -1, skinInitialized: false,
                 x: NaN, y: NaN, w: NaN, h: NaN, tint: -1, alpha: NaN, visible: false, zIndex: NaN,
             };
             this.slots.set(entityId, slot);
@@ -122,9 +125,11 @@ export class NineSliceRenderSystem extends System {
         }
 
         const want = found ? box.textureKey : '';
-        if (!slot.skinInitialized || slot.textureKey !== want) {
+        const wantId = found ? found.id : -1;
+        if (!slot.skinInitialized || slot.textureKey !== want || slot.textureId !== wantId) {
             slot.plane.setSkin(found ?? WHITE_TEXTURE, box.nineSlice, box.repeat);
             slot.textureKey = want;
+            slot.textureId = wantId;
             slot.skinInitialized = true;
             dirty = true;
         }

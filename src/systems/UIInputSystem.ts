@@ -34,6 +34,12 @@ export type { UIEventKind, UIEventPayload, UIEventHandler };
 export class UIInputSystem extends System {
     private hoveredId: EntityId | null = null;
     private pressedId: EntityId | null = null;
+    /** 最近一次通过指针完成真实 onClick 派发的时间戳（ms），供语义 DOM 镜像层去重防双击 */
+    lastPointerClickAt = -1e9;
+    /** 最近一次发生拖动滚动的时间戳（ms），供语义 DOM 镜像层防误点 */
+    lastScrollAt = -1e9;
+    /** 当前悬停的交互节点（每帧 INPUT 阶段统一命中测试结果，避免外围模块重复 findUIAt） */
+    get hovered(): EntityId | null { return this.hoveredId; }
     /** 当前按住的节点（松开前不要重建它所在的子树，doc 59 M3） */
     get pressed(): EntityId | null { return this.pressedId; }
     /** 按下时手指下的滚动容器（拖动滚动的候选）与起点 */
@@ -90,6 +96,7 @@ export class UIInputSystem extends System {
                     int.state = hit?.id === this.pressedId ? 'hover' : 'normal';
                     this.dispatchBubble(pressed, 'onRelease');
                     if (hit?.id === this.pressedId) {
+                        this.lastPointerClickAt = performance.now();
                         this.dispatchBubble(pressed, 'onClick');
                     }
                     this.source.consumed = true;   // UI 吃了本帧 mouseup
@@ -135,7 +142,10 @@ export class UIInputSystem extends System {
                 this.pressedId = null;
             }
         }
-        if (d.on) setScroll(d.id, n.scroll === 'x' ? d.sx + dx : d.sx, n.scroll === 'y' ? d.sy + dy : d.sy);
+        if (d.on) {
+            this.lastScrollAt = performance.now();
+            setScroll(d.id, n.scroll === 'x' ? d.sx + dx : d.sx, n.scroll === 'y' ? d.sy + dy : d.sy);
+        }
     }
 
     private fire(handler: UIEventHandler | null, entity: Entity, kind: UIEventKind): void {
@@ -186,5 +196,37 @@ export class UIInputSystem extends System {
     /** 从所有 interactive 可见节点里按 (layer → zIndex) 取最顶 */
     private hitTest(x: number, y: number): Entity | null {
         return findUIAt(this.world, x, y, /* requireInteractive */ true);
+    }
+
+    /** 供语义 DOM 镜像层 / 自动化调试操作树直接派发真实点击事件（走完整 onPress → onRelease → onClick 冒泡链路） */
+    triggerClick(entityId: EntityId): boolean {
+        const entity = this.world.getEntity(entityId);
+        if (!entity || !entity.active) return false;
+        const node = entity.getComponent(UINodeComponent);
+        const interact = entity.getComponent(UIInteractComponent);
+        if (!node || !node.visible || !node._effectiveVisible || !node.interactive) return false;
+        if (!interact || !interact.enabled) return false;
+        const prevState = interact.state;
+        interact.state = 'pressed';
+        this.dispatchBubble(entity, 'onPress');
+        interact.state = prevState === 'pressed' ? 'normal' : prevState;
+        this.dispatchBubble(entity, 'onRelease');
+        this.dispatchBubble(entity, 'onClick');
+        return true;
+    }
+
+    /** 供语义 DOM 镜像层 / 自动化调试操作树直接滚动容器 */
+    triggerScroll(entityId: EntityId, deltaX: number, deltaY: number): boolean {
+        const entity = this.world.getEntity(entityId);
+        if (!entity || !entity.active) return false;
+        const node = entity.getComponent(UINodeComponent);
+        if (!node || !node.visible || !node._effectiveVisible || !node.scroll) return false;
+        const nx = node.scroll === 'x' ? Math.min(Math.max(0, Math.round(node.scrollX + deltaX)), node._scrollMaxX) : node.scrollX;
+        const ny = node.scroll === 'y' ? Math.min(Math.max(0, Math.round(node.scrollY + deltaY)), node._scrollMaxY) : node.scrollY;
+        if (nx === node.scrollX && ny === node.scrollY) return false;
+        node.scrollX = nx;
+        node.scrollY = ny;
+        invalidateLayout(this.world, entityId, 'scroll');
+        return true;
     }
 }

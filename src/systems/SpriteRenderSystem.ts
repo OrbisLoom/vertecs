@@ -7,7 +7,7 @@ import type { AssetLoader } from '../renderer/AssetLoader';
 import type { RenderLayerManager } from '../renderer/RenderLayer';
 import type { EntityId } from '../core/types';
 import { ThreeSprite } from '../renderer/three2d/ThreeSprite';
-import type { Texture2D } from '../renderer/three2d/Texture2D';
+import { textureCache, type Texture2D } from '../renderer/three2d/Texture2D';
 
 /** Multiplier for Y-sort within sortOrder. Supports world heights up to ~21k px. */
 export const Y_SORT_BUCKET = 100_000;
@@ -56,6 +56,7 @@ export class SpriteRenderSystem extends System {
     private spriteCacheMap = new Map<EntityId, SpriteCache>();
     private entityVisible: SpriteRenderSystemOptions['entityVisible'];
     private readonly _state: RenderState = createDefaultRenderState();
+    private lastTexCacheVersion = -1;
 
     constructor(
         assets: AssetLoader,
@@ -71,6 +72,8 @@ export class SpriteRenderSystem extends System {
     update(dt: number): void {
         const entities = this.world.queryEntities(Transform2D, SpriteComponent);
         const alive = new Set<EntityId>();
+        const cacheChanged = textureCache.version !== this.lastTexCacheVersion;
+        this.lastTexCacheVersion = textureCache.version;
 
         for (const entity of entities) {
             if (!entity.active) continue;
@@ -100,12 +103,14 @@ export class SpriteRenderSystem extends System {
                 dirty = true;
             }
 
-            if (sprite._textureDirty) {
+            if (sprite._textureDirty || cacheChanged) {
                 const texture = this.resolveTexture(sprite);
-                if (texture) {
+                if (texture && (sprite._textureDirty || texture.id !== view.texture.id)) {
                     view.setTexture(texture);
                     sprite._textureDirty = false;
                     dirty = true;
+                } else if (texture) {
+                    sprite._textureDirty = false;
                 }
             }
 

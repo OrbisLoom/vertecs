@@ -177,6 +177,7 @@ export function buildUI(
                     type: 'text',
                     text: def.label,
                     textKey: def.labelKey,
+                    align: 'center',
                     anchor: { anchor: 'CENTER' },
                 }, entity.id, layer, zIndex);
                 node.addChild(labelEntity.id);

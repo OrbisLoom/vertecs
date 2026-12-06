@@ -14,6 +14,8 @@ import type { EntityId } from '../core/types';
 import { ThreeSprite } from '../renderer/three2d/ThreeSprite';
 import { EMPTY_TEXTURE, type Texture2D } from '../renderer/three2d/Texture2D';
 import { TextTextureCache, type CrispTextSpec } from '../renderer/three2d/TextTextureCache';
+import { UINodeComponent } from '../components/UINode';
+import { invalidateMeasure } from '../ui/invalidate';
 
 interface EntitySprites {
     container: LayerGroup;
@@ -62,6 +64,7 @@ export class TextRenderSystem extends System {
     private glyphTextureCache = new Map<string, Texture2D>();
     private time = 0;
     private readonly _state: RenderState = createDefaultRenderState();
+    private lastFontEpoch = 0;
 
     constructor(
         assets: AssetLoader,
@@ -89,6 +92,9 @@ export class TextRenderSystem extends System {
 
         const entities = this.world.queryEntities(Transform2D, TextComponent);
         const alive = new Set<EntityId>();
+        const fontEpoch = this.crispCache?.epoch ?? 0;
+        const fontReloaded = fontEpoch !== this.lastFontEpoch;
+        this.lastFontEpoch = fontEpoch;
 
         for (const entity of entities) {
             if (!entity.active) continue;
@@ -96,6 +102,13 @@ export class TextRenderSystem extends System {
 
             const text = entity.getComponent(TextComponent)!;
             const transform = entity.getComponent(Transform2D)!;
+
+            if (fontReloaded) {
+                text._dirty = true;
+                if (entity.hasComponent(UINodeComponent)) {
+                    invalidateMeasure(this.world, entity.id, 'font-loaded');
+                }
+            }
 
             if (text._dirty || !text._layout) {
                 const tokens = this.relayout(text);

@@ -10,9 +10,10 @@ import {
     memoryStore,
     ExploreMap,
     findPath,
-    createStyleConfig,
-    createStyleRenderContext,
+    RenderOrigin,
+    RENDER_ORIGIN,
 } from '../src/index';
+import * as T from 'three';
 
 class Counter extends Component {
     constructor(public value = 0) { super(); }
@@ -91,7 +92,7 @@ describe('vertecs standalone core verification', () => {
         expect(migrateCalled).toBe(false);
     });
 
-    it('provides standalone ExploreMap, A* gridPath, and resettable StyleRenderContext', () => {
+    it('provides standalone ExploreMap, A* gridPath, and neutral RenderOrigin floating-origin rebasing', () => {
         const map = new ExploreMap();
         expect(map.explored(0, 0)).toBe(false);
         expect(map.reveal(0, 0, 8)).toBeGreaterThan(0);
@@ -101,22 +102,14 @@ describe('vertecs standalone core verification', () => {
         expect(path).not.toBeNull();
         expect(path!.length).toBeGreaterThan(3);
 
-        const cfg = createStyleConfig({ look: 'ink', camFree: true, outline: true }, '');
-        expect(cfg.look).toBe('ink');
-        expect(cfg.toneMapping).toBe('aces');
-
-        const ctx1 = createStyleRenderContext(cfg);
-        ctx1.renderOrigin.uRenderOrigin.value.set(1024, 0, -2048);
-        ctx1.explore.uExpOn.value = 1;
-        ctx1.occlusion.uSeeN.value = 3;
-        ctx1.reset();
-        expect(ctx1.renderOrigin.uRenderOrigin.value.length()).toBe(0);
-        expect(ctx1.explore.uExpOn.value).toBe(0);
-        expect(ctx1.occlusion.uSeeN.value).toBe(0);
-
-        const ctx2 = createStyleRenderContext(createStyleConfig({ look: 'v1', outline: false }, ''));
-        expect(ctx2.id).toBeGreaterThan(ctx1.id);
-        ctx2.reset();
-        expect(ctx2.uniforms.uInkWidth.value).toBe(0);
+        const scene = new T.Scene();
+        const origin = new RenderOrigin(scene);
+        expect(origin.maybeReanchor({ x: 1100, y: -1200 })).toBe(true);
+        expect(RENDER_ORIGIN.uRenderOrigin.value.x).toBe(1024);
+        expect(RENDER_ORIGIN.uRenderOrigin.value.z).toBe(-1024);
+        expect(scene.position.x).toBe(-1024);
+        origin.dispose();
+        expect(RENDER_ORIGIN.uRenderOrigin.value.length()).toBe(0);
+        expect(scene.position.length()).toBe(0);
     });
 });

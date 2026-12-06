@@ -3,6 +3,8 @@ import type {
     DecodedBuffer,
     ChannelKey,
     SubChannelKey,
+    Spatial3DParams,
+    ListenerPose3D,
 } from './AudioBackend';
 import { SUB_CHANNEL_KEYS } from './AudioBackend';
 import { ChannelManager, type DuckHandle, type DuckOptions } from './ChannelManager';
@@ -70,6 +72,7 @@ export class AudioService {
 
     private readonly backend: AudioBackend;
     private readonly bufferProvider: BufferProvider;
+    private readonly registeredBuffers = new Map<string, DecodedBuffer>();
     private readonly sfxQueueTtlMs: number;
     private pending: PendingPlay[] = [];
     private unlockHandlersInstalled = false;
@@ -101,7 +104,23 @@ export class AudioService {
         this.channels.tick();
     }
 
-    // ── SFX / UI ──────────────────────────────────────────────────────
+    // ── Procedural / runtime buffer registration ──────────────────────
+
+    /** Register a runtime or procedurally generated audio buffer by key. */
+    registerBuffer(key: string, buffer: DecodedBuffer): void {
+        this.registeredBuffers.set(key, buffer);
+    }
+
+    /** Unregister a previously registered runtime buffer. */
+    unregisterBuffer(key: string): boolean {
+        return this.registeredBuffers.delete(key);
+    }
+
+    private resolveBuffer(key: string): DecodedBuffer | null {
+        return this.registeredBuffers.get(key) ?? this.bufferProvider(key);
+    }
+
+    // ── SFX / UI / 3D Spatial ─────────────────────────────────────────
 
     playSfx(key: string, opts: SfxOptions = {}): VoiceHandle | null {
         if (!this.backend.isUnlocked()) {
@@ -112,12 +131,31 @@ export class AudioService {
             });
             return null;
         }
-        const buffer = this.bufferProvider(key);
+        const buffer = this.resolveBuffer(key);
         if (!buffer) {
             console.warn(`[AudioService] missing buffer for key="${key}"`);
             return null;
         }
         return this.voicePool.play(key, buffer, opts);
+    }
+
+    /** Play a 3D spatialized sound at world position (x, y, z). */
+    play3D(
+        key: string,
+        spatial: Spatial3DParams,
+        opts: Omit<SfxOptions, 'spatial'> = {},
+    ): VoiceHandle | null {
+        return this.playSfx(key, { ...opts, spatial });
+    }
+
+    /** Update the 3D audio listener pose (typically synced from the active camera). */
+    setListenerPose(pose: ListenerPose3D): void {
+        this.backend.setListenerPose?.(pose);
+    }
+
+    /** Attach or clear a global convolution reverb send. */
+    setReverb(impulse: DecodedBuffer | null, wetGain?: number): void {
+        this.backend.setReverb?.(impulse, wetGain);
     }
 
     /** UI sound (routed to 'ui' channel — survives scene PAUSED). */
@@ -136,7 +174,7 @@ export class AudioService {
             });
             return;
         }
-        const buffer = this.bufferProvider(key);
+        const buffer = this.resolveBuffer(key);
         if (!buffer) {
             console.warn(`[AudioService] missing BGM buffer for key="${key}"`);
             return;

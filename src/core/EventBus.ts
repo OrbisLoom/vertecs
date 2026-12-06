@@ -217,6 +217,30 @@ export class EventBus extends EventEmitter {
         ];
     }
 
+    /**
+     * Legacy string emit — bridges forward into typed `channelObservers` when any observer
+     * is subscribed to the exact event path (bidirectional v1 <-> v2 compatibility).
+     */
+    override emit(event: string, ...args: any[]): void {
+        super.emit(event, ...args);
+        const obs = this.channelObservers.get(event);
+        if (obs && obs.length > 0) {
+            const payload = (args[0] ?? {}) as Readonly<Record<string, unknown>>;
+            const record: EventRecord = {
+                seq: ++this.seq,
+                frame: this.frame,
+                path: event,
+                chain: [event],
+                sender: 'legacy',
+                payload,
+                readers: [],
+            };
+            for (let j = 0; j < obs.length; j++) {
+                obs[j].fn(payload, record);
+            }
+        }
+    }
+
     emitChannel<P extends object>(
         channel: EventChannel<P>,
         payload: P,

@@ -106,15 +106,63 @@ export class SaveRegistry {
 }
 export const SAVE = createResourceKey<SaveRegistry>('save');
 
-/** 定时存档（墙钟时间，不受时间流速影响） */
+/** 定时存档（墙钟时间，不受时间流速影响；浏览器端自动避开拖拽交互并延后到空闲回调，消除每 10 秒 16ms 同步写盘尖刺） */
 export class AutosaveSystem extends System {
     private left = 0;
+    private scheduled = false;
+    private timerHandle: number | null = null;
+    private usingIdle = false;
+
+    constructor(private readonly isBusy?: () => boolean) {
+        super();
+    }
+
+    override destroy(): void {
+        this.cancelScheduled();
+    }
+
+    private cancelScheduled(): void {
+        if (this.timerHandle === null) return;
+        const g = globalThis as unknown as {
+            cancelIdleCallback?: (id: number) => void;
+            clearTimeout?: (id: number) => void;
+        };
+        if (this.usingIdle) g.cancelIdleCallback?.(this.timerHandle);
+        else g.clearTimeout?.(this.timerHandle);
+        this.timerHandle = null;
+        this.scheduled = false;
+    }
+
     update(dt: number): void {
         const s = this.world.getResource(SAVE);
         if (!s?.key) return;
         this.left -= dt;
         if (this.left > 0) return;
+        // Defer disk serialization during active camera/user interaction
+        if (this.isBusy?.()) {
+            this.left = 0.5;
+            return;
+        }
         this.left = s.intervalS;
-        s.save();
+        if (typeof window === 'undefined') {
+            s.save();
+            return;
+        }
+        if (this.scheduled) return;
+        this.scheduled = true;
+        const flush = () => {
+            this.timerHandle = null;
+            this.scheduled = false;
+            if (!s.key) return;
+            s.save();
+        };
+        const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+        if (typeof ric === 'function') {
+            this.usingIdle = true;
+            this.timerHandle = ric(flush, { timeout: 1500 });
+        } else {
+            this.usingIdle = false;
+            this.timerHandle = window.setTimeout(flush, 0);
+        }
     }
 }

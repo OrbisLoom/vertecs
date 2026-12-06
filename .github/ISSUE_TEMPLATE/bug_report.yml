@@ -16,11 +16,11 @@ body:
     attributes:
       label: Affected Subsystem
       options:
-        - core (ECS / FixedTimestep / CommandBus)
+        - core (ECS / FixedTimestep / CommandBus / EventBus / SoATable)
+        - renderer/host & batching (SceneHost / BatchedMesh / WebGPU)
+        - renderer/three2d & ui (Orthographic UI / Layout / Semantic Tree)
+        - runtime3d (SaveRegistry / Loaders)
         - world (PlanetWorld / ExploreMap / gridPath)
-        - renderer/style-b (3D Stylized Pipeline)
-        - renderer/three2d & ui (Orthographic UI / Layout)
-        - runtime3d (SaveRegistry / Presentation Port / Rigs)
         - input / audio / text / physics / environment
         - Other
     validations:
@@ -49,4 +49,4 @@ body:
     id: env
     attributes:
       label: Environment
-      placeholder: "Node 22, Three.js 0.186, Chrome 131 / Windows 11"
+      placeholder: "Node 22, Three.js 0.170 / 0.186, Chrome 131 / Windows 11"

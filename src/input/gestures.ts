@@ -146,7 +146,7 @@ export function bindGestures(el: HTMLElement, h: GestureHandlers): { recognizer:
     };
     const menu = (e: Event) => e.preventDefault();
     el.addEventListener('pointerdown', down);
-    el.addEventListener('pointermove', move);
+    el.addEventListener('pointermove', move, { passive: true });
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', cancel);
     el.addEventListener('wheel', wheel, { passive: false });

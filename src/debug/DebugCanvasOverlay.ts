@@ -4,6 +4,7 @@ import { UINodeComponent } from '../components/UINode';
 import { Transform2D } from '../components/Transform2D';
 import { SpriteComponent } from '../components/Sprite';
 import { findUIAt } from '../ui/hitTest';
+import { getCachedRect } from '../input/viewport';
 import type { DebugInspector } from './DebugInspector';
 
 export interface DebugCanvasOverlayOptions {
@@ -58,7 +59,7 @@ export class DebugCanvasOverlay {
     enable(): void {
         if (this.enabled) return;
         this.canvas.addEventListener('pointerenter', this.onEnter);
-        this.canvas.addEventListener('pointermove', this.onMove);
+        this.canvas.addEventListener('pointermove', this.onMove, { passive: true });
         this.canvas.addEventListener('pointerleave', this.onLeave);
         this.canvas.addEventListener('pointerdown', this.onDown);
         this.enabled = true;
@@ -96,8 +97,6 @@ export class DebugCanvasOverlay {
     private onMove = (e: PointerEvent): void => {
         this.updateFromEvent(e);
         this.mouseInside = true;
-        // 立即算一次命中 —— 不等 tick；这样 click 之前 hoveredEntity 一定是新鲜的
-        this.hoveredEntity = this.findEntityAt(this.mouseX, this.mouseY);
     };
 
     private onLeave = (): void => {
@@ -115,7 +114,7 @@ export class DebugCanvasOverlay {
     };
 
     private updateFromEvent(e: PointerEvent): void {
-        const rect = this.canvas.getBoundingClientRect();
+        const rect = getCachedRect(this.canvas);
         this.mouseX = e.clientX - rect.left;
         this.mouseY = e.clientY - rect.top;
     }

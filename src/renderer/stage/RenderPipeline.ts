@@ -22,9 +22,27 @@ export interface RenderFrameContext {
     readonly dpr: number;
 }
 
+export type RenderPassGroup = 'shadow' | 'post' | 'vfx' | 'outline' | (string & {});
+
+export type RenderPassCadence =
+    | 'everyFrame'
+    | 'onDirty'
+    | {
+        /** Minimum wall-clock milliseconds between executions */
+        readonly minIntervalMs: number;
+        /** When true, also requires `markDirty(id)` before firing (default: false) */
+        readonly onDirty?: boolean;
+    };
+
 export interface RenderPass {
     readonly id: string;
     enabled?: boolean;
+    /** Optional quality/feature toggle group (mirrors `ctx.effect` `group`) */
+    readonly group?: RenderPassGroup;
+    /** Declarative execution cadence; eliminates ad-hoc closure throttling timers */
+    readonly cadence?: RenderPassCadence;
+    /** True if this pass requires an offscreen color/depth render target (e.g. GTAO / Bloom) */
+    readonly needsOffscreenTarget?: boolean;
     render(ctx: RenderFrameContext): void;
     resize?(width: number, height: number, dpr: number): void;
     dispose?(): void;
@@ -43,13 +61,18 @@ export interface RenderFrameStats {
     readonly frame: number;
     readonly totalMs: number;
     readonly passCount: number;
+    readonly offscreenRequired: boolean;
     readonly slotMs: Record<RenderSlot, number>;
+    readonly executedPasses: readonly string[];
 }
 
 interface StoredPass {
     readonly slot: RenderSlot;
     readonly owner: string;
     readonly pass: RenderPass;
+    dirty: boolean;
+    lastRunMs: number;
+    runCount: number;
 }
 
 /**
@@ -65,22 +88,47 @@ interface StoredPass {
 export class RenderPipeline {
     private readonly slots = new Map<RenderSlot, StoredPass[]>();
     private readonly byId = new Map<string, StoredPass>();
+    private readonly disabledGroups = new Set<string>();
     private width = 1;
     private height = 1;
     private dpr = 1;
     private frame = 0;
-    private _lastStats: RenderFrameStats = {
-        frame: 0,
-        totalMs: 0,
-        passCount: 0,
-        slotMs: { shadow: 0, opaque: 0, transparent: 0, postProcess: 0, uiOverlay: 0 },
+    private readonly _ctx: { frame: number; dt: number; nowMs: number; width: number; height: number; dpr: number } = {
+        frame: 0, dt: 0, nowMs: 0, width: 1, height: 1, dpr: 1,
+    };
+    private readonly _slotMs: Record<RenderSlot, number> = {
+        shadow: 0, opaque: 0, transparent: 0, postProcess: 0, uiOverlay: 0,
+    };
+    private readonly _executedPasses: string[] = [];
+    private readonly _slotLists: StoredPass[][] = [];
+    private _offscreenDirty = true;
+    private _offscreenCached = false;
+    private _lastStats: {
+        frame: number;
+        totalMs: number;
+        passCount: number;
+        offscreenRequired: boolean;
+        slotMs: Record<RenderSlot, number>;
+        executedPasses: readonly string[];
     };
 
     constructor(width = 1, height = 1, dpr = 1) {
         this.width = Math.max(1, width);
         this.height = Math.max(1, height);
         this.dpr = Math.max(1, dpr);
-        for (const s of RENDER_SLOTS) this.slots.set(s, []);
+        for (const s of RENDER_SLOTS) {
+            const list: StoredPass[] = [];
+            this.slots.set(s, list);
+            this._slotLists.push(list);
+        }
+        this._lastStats = {
+            frame: 0,
+            totalMs: 0,
+            passCount: 0,
+            offscreenRequired: false,
+            slotMs: this._slotMs,
+            executedPasses: this._executedPasses,
+        };
     }
 
     get lastStats(): RenderFrameStats {
@@ -96,7 +144,7 @@ export class RenderPipeline {
             throw new Error(`[RenderPipeline] Duplicate pass id "${pass.id}".`);
         }
         const list = this.slots.get(slot)!;
-        const entry: StoredPass = { slot, owner: options.owner ?? '', pass };
+        const entry: StoredPass = { slot, owner: options.owner ?? '', pass, dirty: true, lastRunMs: -Infinity, runCount: 0 };
 
         let insertAt = list.length;
         if (options.before) {
@@ -109,6 +157,7 @@ export class RenderPipeline {
 
         list.splice(insertAt, 0, entry);
         this.byId.set(pass.id, entry);
+        this._offscreenDirty = true;
         pass.resize?.(this.width, this.height, this.dpr);
 
         let active = true;
@@ -126,6 +175,7 @@ export class RenderPipeline {
         const idx = list.indexOf(entry);
         if (idx !== -1) list.splice(idx, 1);
         this.byId.delete(id);
+        this._offscreenDirty = true;
         entry.pass.dispose?.();
         return true;
     }
@@ -139,7 +189,55 @@ export class RenderPipeline {
 
     setPassEnabled(id: string, enabled: boolean): void {
         const entry = this.byId.get(id);
-        if (entry) entry.pass.enabled = enabled;
+        if (entry) {
+            entry.pass.enabled = enabled;
+            this._offscreenDirty = true;
+        }
+    }
+
+    /** Mark a cadence-driven (`onDirty`) pass dirty; optionally force-bypass `minIntervalMs` */
+    markDirty(id: string, force = false): void {
+        const entry = this.byId.get(id);
+        if (!entry) return;
+        entry.dirty = true;
+        if (force) entry.lastRunMs = -Infinity;
+    }
+
+    /** Enable or disable all passes belonging to a quality/feature group */
+    setGroupEnabled(group: RenderPassGroup, enabled: boolean): void {
+        if (enabled) this.disabledGroups.delete(group);
+        else this.disabledGroups.add(group);
+        this._offscreenDirty = true;
+    }
+
+    isGroupEnabled(group: RenderPassGroup): boolean {
+        return !this.disabledGroups.has(group);
+    }
+
+    /** True iff at least one currently active pass declares `needsOffscreenTarget: true` (cached, zero alloc on hot path) */
+    get needsOffscreenTarget(): boolean {
+        if (this._offscreenDirty) {
+            let needed = false;
+            const slotLists = this._slotLists;
+            for (let s = 0; s < slotLists.length && !needed; s++) {
+                const list = slotLists[s];
+                for (let i = 0; i < list.length; i++) {
+                    const p = list[i].pass;
+                    if (!p.needsOffscreenTarget || p.enabled === false) continue;
+                    if (p.group && this.disabledGroups.has(p.group)) continue;
+                    needed = true;
+                    break;
+                }
+            }
+            this._offscreenCached = needed;
+            this._offscreenDirty = false;
+        }
+        return this._offscreenCached;
+    }
+
+    /** Total execution count for a registered pass (used by profiling & G7 budget gates) */
+    getPassRunCount(id: string): number {
+        return this.byId.get(id)?.runCount ?? 0;
     }
 
     hasPass(id: string): boolean {
@@ -170,47 +268,63 @@ export class RenderPipeline {
         }
     }
 
-    /** Execute one complete frame across all slots in strict order */
-    renderFrame(dt: number, nowMs = performance.now()): RenderFrameStats {
+    /** Execute one complete frame across all slots in strict order (zero per-frame allocations) */
+    renderFrame(dt: number, nowMs?: number): RenderFrameStats {
         const tStart = performance.now();
+        const now = nowMs ?? tStart;
         this.frame++;
-        const ctx: RenderFrameContext = {
-            frame: this.frame,
-            dt,
-            nowMs,
-            width: this.width,
-            height: this.height,
-            dpr: this.dpr,
-        };
-        const slotMs: Record<RenderSlot, number> = {
-            shadow: 0,
-            opaque: 0,
-            transparent: 0,
-            postProcess: 0,
-            uiOverlay: 0,
-        };
-        let passCount = 0;
+        const ctx = this._ctx;
+        ctx.frame = this.frame;
+        ctx.dt = dt;
+        ctx.nowMs = now;
+        ctx.width = this.width;
+        ctx.height = this.height;
+        ctx.dpr = this.dpr;
 
-        for (const slot of RENDER_SLOTS) {
-            const list = this.slots.get(slot)!;
+        const slotMs = this._slotMs;
+        slotMs.shadow = 0;
+        slotMs.opaque = 0;
+        slotMs.transparent = 0;
+        slotMs.postProcess = 0;
+        slotMs.uiOverlay = 0;
+
+        let passCount = 0;
+        const executedPasses = this._executedPasses;
+        executedPasses.length = 0;
+
+        const slotLists = this._slotLists;
+        for (let s = 0; s < RENDER_SLOTS.length; s++) {
+            const list = slotLists[s];
             if (list.length === 0) continue;
             const st = performance.now();
             for (let i = 0; i < list.length; i++) {
-                const pass = list[i].pass;
+                const entry = list[i];
+                const pass = entry.pass;
                 if (pass.enabled === false) continue;
+                if (pass.group && this.disabledGroups.has(pass.group)) continue;
+                const cadence = pass.cadence;
+                if (cadence === 'onDirty') {
+                    if (!entry.dirty) continue;
+                } else if (cadence && typeof cadence === 'object') {
+                    if (cadence.onDirty && !entry.dirty) continue;
+                    if (now - entry.lastRunMs < cadence.minIntervalMs) continue;
+                }
                 pass.render(ctx);
+                entry.dirty = false;
+                entry.lastRunMs = now;
+                entry.runCount++;
+                executedPasses.push(pass.id);
                 passCount++;
             }
-            slotMs[slot] = performance.now() - st;
+            slotMs[RENDER_SLOTS[s]] = performance.now() - st;
         }
 
-        this._lastStats = {
-            frame: this.frame,
-            totalMs: performance.now() - tStart,
-            passCount,
-            slotMs,
-        };
-        return this._lastStats;
+        const stats = this._lastStats;
+        stats.frame = this.frame;
+        stats.totalMs = performance.now() - tStart;
+        stats.passCount = passCount;
+        stats.offscreenRequired = this.needsOffscreenTarget;
+        return stats;
     }
 
     dispose(): void {
@@ -222,6 +336,7 @@ export class RenderPipeline {
             list.length = 0;
         }
         this.byId.clear();
+        this._offscreenDirty = true;
     }
 }
 

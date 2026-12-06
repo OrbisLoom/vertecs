@@ -3,9 +3,12 @@
  * 由引擎渲染层提供，避免渲染管线反向依赖具体领地或道路业务模块。
  */
 
-/** GLSL：边界有符号距离 + 界外迷雾（uTerC[i] = (cx, cy, r, phase)；uTerS[i] = (ax, ay, bx, by)） */
+/** GLSL：边界有符号距离 + 界外迷雾（优先走 256×256 烘焙 SDF 纹理 O(1) 采样；未烘焙时回落解析计算） */
 export const TERRITORY_GLSL = /* glsl */ `
 uniform float uTerOn;
+uniform float uTerSdfOn;
+uniform sampler2D uTerSdfTex;
+uniform vec4 uTerSdfRect;
 uniform vec4 uTerC[16];
 uniform vec4 uTerS[16];
 uniform int uTerNC, uTerNS;
@@ -13,6 +16,13 @@ uniform float uTerHalfW, uTerFog;
 uniform vec2 uTerWob;
 float terWobbleR(float r, float th, float ph){ return r * (1.0 + uTerWob.x * sin(3.0 * th + ph) + uTerWob.y * sin(8.0 * th + ph * 2.3)); }
 float territoryDist(vec2 p){
+    if (uTerSdfOn > 0.5) {
+        vec2 uv = (p - uTerSdfRect.xy) / uTerSdfRect.z;
+        if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+            return texture2D(uTerSdfTex, uv).r;
+        }
+        return uTerSdfRect.w;
+    }
     float d = 1e9;
     DYN_LOOP(i, 16, float(uTerNC)) {
         vec4 c = uTerC[i];

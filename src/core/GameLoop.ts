@@ -1,11 +1,17 @@
 import type { World } from './World';
-import type { SceneManager } from '../scene/SceneManager';
 import { FixedTimestep } from './FixedTimestep';
+
+/** Minimal structural contract for SceneManager so `vertecs/core` stays 100% free of renderer/Three.js imports. */
+export interface GameLoopSceneManager {
+    readonly persistentWorld: World;
+    update(dt: number): void;
+    render(): void;
+}
 
 /** GameLoop 可以驱动单个 World 或 SceneManager */
 type UpdateTarget =
     | { type: 'world'; world: World }
-    | { type: 'sceneManager'; sceneManager: SceneManager };
+    | { type: 'sceneManager'; sceneManager: GameLoopSceneManager };
 
 /**
  * 游戏循环
@@ -22,19 +28,33 @@ type UpdateTarget =
  * - FPS 统计
  * - onTick 回调（Sandbox 用来执行 overlay/debug）
  */
+export interface GameLoopOptions {
+    /**
+     * World-mode stepping strategy:
+     * - `'variable'` (default unless fixed-step options are given): runs `world.update(dt)` once per frame with zero catch-up spikes.
+     * - `'fixed'`: runs `FixedTimestep` (`PRE_PHYSICS..POST_PHYSICS` at constant `fixedDt`) for deterministic sync/replay.
+     */
+    timestep?: 'variable' | 'fixed';
+    fixedDt?: number;
+    maxSubSteps?: number;
+    maxFrameSimMs?: number;
+    maxDeltaTime?: number;
+}
+
 export class GameLoop {
     /** 全局时间缩放。0=暂停，1=正常，0.5=慢动作，2=加速 */
     timeScale: number = 1;
 
-    /** deltaTime 上限（秒），默认 0.1（= 最低 10 FPS 等效） */
-    maxDeltaTime: number = 0.1;
+    /** deltaTime 上限（秒），默认 0.05（= 最低 20 FPS 等效，避免切标签页回来巨大跳跃） */
+    maxDeltaTime: number = 0.05;
 
     /** 每帧 update 后、下一帧前的回调（用于 debug overlay、pixi render 等） */
     onTick: ((dt: number, rawDt: number) => void) | null = null;
 
     private target: UpdateTarget;
-    /** 固定步长驱动器（仅 world 模式用）。 */
-    private readonly fixedStep = new FixedTimestep();
+    private readonly timestepMode: 'variable' | 'fixed';
+    /** 固定步长驱动器（仅 world + timestep='fixed' 模式用）。 */
+    private readonly fixedStep: FixedTimestep;
     private running = false;
     private rafId: number = 0;
     private lastTime: number = 0;
@@ -49,15 +69,25 @@ export class GameLoop {
     private _realElapsed = 0;
 
     /** 单 World 模式 */
-    constructor(world: World);
+    constructor(world: World, options?: GameLoopOptions);
     /** SceneManager 模式 */
-    constructor(sceneManager: SceneManager);
-    constructor(target: World | SceneManager) {
+    constructor(sceneManager: GameLoopSceneManager, options?: GameLoopOptions);
+    constructor(target: World | GameLoopSceneManager, options: GameLoopOptions = {}) {
         if ('persistentWorld' in target) {
             this.target = { type: 'sceneManager', sceneManager: target };
         } else {
             this.target = { type: 'world', world: target };
         }
+        const isBrowser = typeof window !== 'undefined';
+        const hasFixedOpt =
+            options.fixedDt !== undefined || options.maxSubSteps !== undefined || options.maxFrameSimMs !== undefined;
+        this.timestepMode = options.timestep ?? (hasFixedOpt ? 'fixed' : 'variable');
+        if (options.maxDeltaTime !== undefined) this.maxDeltaTime = options.maxDeltaTime;
+        this.fixedStep = new FixedTimestep({
+            fixedDt: options.fixedDt,
+            maxSubSteps: options.maxSubSteps ?? (isBrowser ? 2 : 5),
+            maxFrameSimMs: options.maxFrameSimMs ?? (isBrowser ? 8 : Infinity),
+        });
     }
 
     /** 当前帧率 */
@@ -130,8 +160,13 @@ export class GameLoop {
 
         // 驱动更新
         if (this.target.type === 'world') {
-            // 固定步长：sim 段按 1/60 跑 N 次，input/render 段每帧 1 次。
-            this.fixedStep.step(this.target.world, dt);
+            if (this.timestepMode === 'fixed') {
+                // 固定步长：sim 段按 fixedDt 跑 N 次，input/render 段每帧 1 次。
+                this.fixedStep.step(this.target.world, dt);
+            } else {
+                // 可变步长：每帧严格执行 1 次完整管线，无追帧尖峰。
+                this.target.world.update(dt);
+            }
         } else {
             this.target.sceneManager.update(dt);
             this.target.sceneManager.render();

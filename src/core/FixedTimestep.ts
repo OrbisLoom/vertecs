@@ -33,11 +33,15 @@ export class FixedTimestep {
     fixedDt: number;
     /** 单帧最多跑几个 sim 步（防止卡顿后追帧失控）。默认 5。 */
     maxSubSteps: number;
+    /** 单帧模拟段最大墙钟耗时（ms，至少跑完 1 步后生效；默认 Infinity 不限制，实时渲染可设 ~28ms 防死亡螺旋）。 */
+    maxFrameSimMs: number;
     private acc = 0;
+    private readonly _result: FixedTimestepResult = { simSteps: 0, alpha: 0 };
 
-    constructor(opts: { fixedDt?: number; maxSubSteps?: number } = {}) {
+    constructor(opts: { fixedDt?: number; maxSubSteps?: number; maxFrameSimMs?: number } = {}) {
         this.fixedDt = opts.fixedDt ?? 1 / 60;
         this.maxSubSteps = opts.maxSubSteps ?? 5;
+        this.maxFrameSimMs = opts.maxFrameSimMs ?? Infinity;
     }
 
     /** 当前未消费的累积时间（秒）。 */
@@ -57,13 +61,20 @@ export class FixedTimestep {
         // 2. 固定步模拟段。
         this.acc += Math.max(0, frameDt);
         let steps = 0;
+        const budget = this.maxFrameSimMs;
+        const simStart = budget < Infinity ? performance.now() : 0;
+        let hitBudget = false;
         while (this.acc >= this.fixedDt && steps < this.maxSubSteps) {
+            if (steps > 0 && budget < Infinity && performance.now() - simStart >= budget) {
+                hitBudget = true;
+                break;
+            }
             world.updatePhases(this.fixedDt, SystemPhase.PRE_PHYSICS, SystemPhase.POST_PHYSICS);
             this.acc -= this.fixedDt;
             steps++;
         }
-        // Spiral-of-death 防护：还有大量积压说明追不上，丢弃。
-        if (steps >= this.maxSubSteps && this.acc > this.fixedDt) {
+        // Spiral-of-death 防护：还有大量积压或本帧模拟已超预算，丢弃剩余积压避免每帧 5× 放大。
+        if ((steps >= this.maxSubSteps && this.acc > this.fixedDt) || hitBudget) {
             this.acc = 0;
         }
 
@@ -73,9 +84,8 @@ export class FixedTimestep {
         // 4. 清空本帧单帧事件队列（保证本帧内 sim -> render 均可读，跨帧不重复读）。
         world.events.flushFrame();
 
-        return {
-            simSteps: steps,
-            alpha: this.fixedDt > 0 ? this.acc / this.fixedDt : 0,
-        };
+        this._result.simSteps = steps;
+        this._result.alpha = this.fixedDt > 0 ? this.acc / this.fixedDt : 0;
+        return this._result;
     }
 }
