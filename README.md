@@ -10,9 +10,6 @@
   <a href="https://www.npmjs.com/package/@orbisloom/vertecs">
     <img src="https://img.shields.io/npm/v/@orbisloom/vertecs?style=flat-square&color=0EA5E9&label=npm" alt="npm" />
   </a>
-  <a href="https://github.com/orbisloom/vertecs/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/orbisloom/vertecs/ci.yml?branch=main&style=flat-square&label=CI" alt="CI" />
-  </a>
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/license-MIT-0D9488?style=flat-square" alt="MIT License" />
   </a>
