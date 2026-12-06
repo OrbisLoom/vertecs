@@ -1,17 +1,16 @@
 #!/usr/bin/env node
 /**
- * Interactive one-command release helper for @orbisloom/vertecs.
+ * One-command release helper for @orbisloom/vertecs.
  *
- * Usage:
- *   npm run release              # bump patch (0.1.0 -> 0.1.1), check, build, prompt OTP, publish, git tag & push
- *   npm run release:patch        # bump patch
- *   npm run release:minor        # bump minor (0.1.0 -> 0.2.0)
- *   npm run release:major        # bump major (0.1.0 -> 1.0.0)
- *   npm run release -- 0.2.0     # explicit version
- *   npm run release:dry          # verify check + build + pack without changing version or publishing
+ * Usage (from repo root OR inside vertecs/):
+ *   npm run vertecs:release              # bump patch (0.1.0 -> 0.1.1), check, build, npm publish (browser auth), git tag & push
+ *   npm run vertecs:release:minor        # bump minor (0.1.0 -> 0.2.0)
+ *   npm run vertecs:release:major        # bump major (0.1.0 -> 1.0.0)
+ *   npm run vertecs:release -- 0.2.0     # explicit version
+ *   npm run vertecs:release:dry          # verify check + build + pack without changing version or publishing
  *
  * Flags:
- *   --otp=123456     Provide 6-digit 2FA OTP non-interactively
+ *   --otp=123456     Optional: pass 6-digit OTP directly instead of browser auth
  *   --dry-run        Run checks, build & npm pack --dry-run only
  *   --no-push        Commit & tag locally without pushing to origin
  *   --no-tag         Do not create git tag v<version>
@@ -20,7 +19,6 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import readline from 'node:readline';
 import { execSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -36,7 +34,7 @@ const noTag = flags.has('--no-tag');
 const allowDirty = flags.has('--allow-dirty');
 
 const otpFlag = args.find((a) => a.startsWith('--otp='));
-let cliOtp = otpFlag ? otpFlag.slice('--otp='.length).trim() : '';
+const cliOtp = otpFlag ? otpFlag.slice('--otp='.length).trim() : '';
 
 const bumpArg = args.find((a) => !a.startsWith('--')) || 'patch';
 const validBumps = new Set(['patch', 'minor', 'major', 'prepatch', 'preminor', 'premajor', 'prerelease']);
@@ -56,21 +54,11 @@ function capture(cmd) {
   return execSync(cmd, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
-function ask(question) {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  return new Promise((resolve) => {
-    rl.question(question, (ans) => {
-      rl.close();
-      resolve(ans.trim());
-    });
-  });
-}
-
 function readPkg() {
   return JSON.parse(fs.readFileSync(PKG_PATH, 'utf8'));
 }
 
-async function main() {
+function main() {
   const pkgBefore = readPkg();
   console.log(`\n=== OrbisLoom Release: ${pkgBefore.name}@${pkgBefore.version} (${bumpArg}${dryRun ? ', DRY-RUN' : ''}) ===`);
 
@@ -78,7 +66,7 @@ async function main() {
   if (!dryRun && !allowDirty) {
     const status = capture('git status --porcelain');
     if (status) {
-      console.error('\n[release] 工作区有未提交的改动，请先 commit 或传入 --allow-dirty：\n');
+      console.error('\n[release] vertecs 工作区有未提交的改动，请先 commit 或传入 --allow-dirty：\n');
       console.error(status);
       process.exit(1);
     }
@@ -95,7 +83,7 @@ async function main() {
     }
   }
 
-  // 3. Full quality gate BEFORE bumping version or asking for OTP
+  // 3. Full quality gate BEFORE bumping version or publishing
   run('npm run check');
   run('npm run build');
   run(
@@ -108,71 +96,51 @@ async function main() {
     return;
   }
 
-  // 4. Bump package.json version (no git tag yet; we only commit/tag after npm publish succeeds)
+  // 4. Bump version (with automatic rollback on failure or Ctrl+C)
   const pkgRawBackup = fs.readFileSync(PKG_PATH, 'utf8');
   const lockPath = path.join(ROOT, 'package-lock.json');
   const lockRawBackup = fs.existsSync(lockPath) ? fs.readFileSync(lockPath, 'utf8') : null;
 
+  let committed = false;
   const rollbackVersion = () => {
+    if (committed) return;
     fs.writeFileSync(PKG_PATH, pkgRawBackup, 'utf8');
     if (lockRawBackup !== null) fs.writeFileSync(lockPath, lockRawBackup, 'utf8');
   };
 
-  let newVersion = '';
+  process.on('SIGINT', () => {
+    rollbackVersion();
+    console.error('\n[release] 已中断并回滚 package.json 版本号。\n');
+    process.exit(130);
+  });
+
   try {
     run(`npm version ${bumpArg} --no-git-tag-version`);
-    newVersion = readPkg().version;
+    const newVersion = readPkg().version;
     console.log(`\n[release] 版本已更新: ${pkgBefore.version} -> ${newVersion}`);
+    console.log('[release] 即将调用 npm publish（如弹出浏览器链接鉴权，按回车或点击链接确认即可）...');
 
-    // 5. Publish to official npm registry (--ignore-scripts since check+build just passed; keeps 30s OTP fresh!)
-    let published = false;
-    let otp = cliOtp;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      if (!otp) {
-        otp = await ask(
-          `\n请输入 Google Authenticator 6 位 OTP 验证码以发布 ${pkgBefore.name}@${newVersion}\n` +
-            `(输入 q 取消并回滚版本号，直接回车则不带 --otp 尝试发布): `
-        );
-        if (otp.toLowerCase() === 'q') {
-          rollbackVersion();
-          console.log('\n[release] 已取消发布并回滚版本号。\n');
-          return;
-        }
-      }
+    // 5. Publish directly via --access public (lets npm trigger browser WebAuthn/link auth natively)
+    const pubArgs = [
+      'publish',
+      '--ignore-scripts',
+      '--access',
+      'public',
+      `--registry=${REGISTRY}`,
+    ];
+    if (cliOtp) pubArgs.push(`--otp=${cliOtp}`);
 
-      const pubArgs = [
-        'publish',
-        '--ignore-scripts',
-        '--access',
-        'public',
-        `--registry=${REGISTRY}`,
-      ];
-      if (otp) pubArgs.push(`--otp=${otp}`);
+    console.log(`\n> npm ${pubArgs.map((a) => (a.startsWith('--otp=') ? '--otp=******' : a)).join(' ')}`);
+    const res = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', pubArgs, {
+      cwd: ROOT,
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+    });
 
-      console.log(`\n> npm ${pubArgs.map((a) => (a.startsWith('--otp=') ? '--otp=******' : a)).join(' ')}`);
-      const res = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', pubArgs, {
-        cwd: ROOT,
-        stdio: 'inherit',
-        shell: process.platform === 'win32',
-      });
-
-      if (res.status === 0) {
-        published = true;
-        break;
-      }
-
-      console.warn(`\n[release] 第 ${attempt} 次发布失败（可能是 OTP 过期或输错）。`);
-      otp = '';
-      if (attempt < 3) {
-        const retry = await ask('是否重新输入新 OTP 再试一次？(Y/n): ');
-        if (retry.toLowerCase() === 'n') break;
-      }
-    }
-
-    if (!published) {
+    if (res.status !== 0) {
       rollbackVersion();
-      console.error('\n[release] 发布未完成，已自动回滚 package.json 版本号。\n');
-      process.exit(1);
+      console.error('\n[release] npm publish 未完成，已自动回滚 package.json 版本号。\n');
+      process.exit(res.status ?? 1);
     }
 
     // 6. Commit, tag & push to GitHub
@@ -187,6 +155,8 @@ async function main() {
 
     run(`git add ${filesToAdd.join(' ')}`);
     run(`git commit -m "chore(release): v${newVersion}"`);
+    committed = true;
+
     if (!noTag) {
       run(`git tag -a v${newVersion} -m "v${newVersion}"`);
     }
