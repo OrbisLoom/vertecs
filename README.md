@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="./assets/banner-light.svg" />
-    <img alt="Vertecs — AI-Friendly TypeScript 3D ECS Game Engine" src="./assets/banner-dark.svg" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OrbisLoom/vertecs/main/assets/banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/OrbisLoom/vertecs/main/assets/banner-light.svg" />
+    <img alt="Vertecs — AI-Friendly TypeScript 3D ECS Game Engine" src="https://raw.githubusercontent.com/OrbisLoom/vertecs/main/assets/banner-dark.svg" width="100%" />
   </picture>
 </p>
 
@@ -10,7 +10,7 @@
   <a href="https://www.npmjs.com/package/@orbisloom/vertecs">
     <img src="https://img.shields.io/npm/v/@orbisloom/vertecs?style=flat-square&color=0EA5E9&label=npm" alt="npm" />
   </a>
-  <a href="./LICENSE">
+  <a href="https://github.com/OrbisLoom/vertecs/blob/main/LICENSE">
     <img src="https://img.shields.io/badge/license-MIT-0D9488?style=flat-square" alt="MIT License" />
   </a>
   <img src="https://img.shields.io/badge/TypeScript-5.4+-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./docs/architecture.md">Architecture</a> · <a href="./CONTRIBUTING.md">Contributing</a>
+  <strong>English</strong> · <a href="https://github.com/OrbisLoom/vertecs/blob/main/README.zh-CN.md">简体中文</a> · <a href="https://github.com/OrbisLoom/vertecs/blob/main/docs/architecture.md">Architecture</a> · <a href="https://github.com/OrbisLoom/vertecs/blob/main/CONTRIBUTING.md">Contributing</a>
 </p>
 
 ---
