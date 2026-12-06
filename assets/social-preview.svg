@@ -47,10 +47,10 @@
       VERT<tspan fill="url(#ecs-accent)">ECS</tspan>
     </text>
     <text x="4" y="334" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="28" font-weight="600" fill="#E2E8F0">
-      Vertex + ECS · Standalone 3D TypeScript Engine
+      AI-Friendly, Headless-First TypeScript 3D ECS Engine
     </text>
     <text x="4" y="376" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="20" font-weight="400" fill="#CBD5E1">
-      Deterministic ECS, CommandBus, planetary terrain &amp; cel-shaded rendering.
+      Deterministic ECS, Schema CommandBus, EC/UI TSX &amp; Auto BatchedMesh.
     </text>
 
     <g transform="translate(0, 420)" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="17" font-weight="600">
@@ -58,18 +58,18 @@
       <circle cx="22" cy="21" r="5" fill="#5EEAD4" />
       <text x="38" y="27" fill="#F1F5F9">Headless ECS</text>
 
-      <rect x="204" y="0" width="194" height="42" rx="21" fill="#1E2F50" stroke="#365080" stroke-width="1.2" />
+      <rect x="204" y="0" width="218" height="42" rx="21" fill="#1E2F50" stroke="#365080" stroke-width="1.2" />
       <circle cx="226" cy="21" r="5" fill="#7DD3FC" />
-      <text x="242" y="27" fill="#F1F5F9">Stylized Three.js</text>
+      <text x="242" y="27" fill="#F1F5F9">CommandBus &amp; TSX</text>
 
-      <rect x="416" y="0" width="196" height="42" rx="21" fill="#1E2F50" stroke="#365080" stroke-width="1.2" />
-      <circle cx="438" cy="21" r="5" fill="#FCD34D" />
-      <text x="454" y="27" fill="#F1F5F9">Planet Streaming</text>
+      <rect x="440" y="0" width="210" height="42" rx="21" fill="#1E2F50" stroke="#365080" stroke-width="1.2" />
+      <circle cx="462" cy="21" r="5" fill="#FCD34D" />
+      <text x="478" y="27" fill="#F1F5F9">WebGL2 / WebGPU</text>
     </g>
   </g>
 
   <text x="92" y="556" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, monospace" font-size="18" fill="#94A3B8">
-    github.com/zhang-dc/vertecs
+    github.com/OrbisLoom/vertecs  ·  @orbisloom/vertecs
   </text>
   <text x="1188" y="556" text-anchor="end" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="18" font-weight="600" fill="#94A3B8">
     MIT License

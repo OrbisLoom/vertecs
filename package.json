@@ -4,19 +4,20 @@
   "publishConfig": {
     "access": "public"
   },
-  "description": "Vertecs (Vertex + ECS) — AI-Friendly, Headless-First TypeScript 3D ECS Game Engine",
+  "description": "Vertecs — AI-Friendly, Headless-First TypeScript 3D ECS Engine with CommandBus, EC/UI TSX & Auto BatchedMesh (WebGL2 / WebGPU)",
   "type": "module",
   "license": "MIT",
-  "author": "zhang-dc",
-  "homepage": "https://github.com/orbisloom/vertecs#readme",
+  "author": "OrbisLoom",
+  "homepage": "https://github.com/OrbisLoom/vertecs#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/orbisloom/vertecs.git"
+    "url": "git+https://github.com/OrbisLoom/vertecs.git"
   },
   "bugs": {
-    "url": "https://github.com/orbisloom/vertecs/issues"
+    "url": "https://github.com/OrbisLoom/vertecs/issues"
   },
   "keywords": [
+    "orbisloom",
     "vertecs",
     "ecs",
     "ai-native",
@@ -28,7 +29,9 @@
     "headless-simulation",
     "deterministic",
     "command-bus",
-    "webgl"
+    "batched-mesh",
+    "webgl2",
+    "webgpu"
   ],
   "engines": {
     "node": ">=20.0.0"
