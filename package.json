@@ -8,13 +8,13 @@
   "type": "module",
   "license": "MIT",
   "author": "zhang-dc",
-  "homepage": "https://github.com/zhang-dc/vertecs#readme",
+  "homepage": "https://github.com/orbisloom/vertecs#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zhang-dc/vertecs.git"
+    "url": "git+https://github.com/orbisloom/vertecs.git"
   },
   "bugs": {
-    "url": "https://github.com/zhang-dc/vertecs/issues"
+    "url": "https://github.com/orbisloom/vertecs/issues"
   },
   "keywords": [
     "vertecs",

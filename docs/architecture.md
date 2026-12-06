@@ -1,6 +1,6 @@
 # Vertecs — 3D ECS Engine Architecture
 
-> **Package**: `@orbisloom/vertecs` · **Repository**: `zhang-dc/vertecs`  
+> **Package**: `@orbisloom/vertecs` · **Repository**: `orbisloom/vertecs`  
 > **Positioning**: A standalone, **AI-friendly TypeScript 3D ECS game engine** built for deterministic headless simulation, schema-validated command mutations, declarative EC/UI TSX, semantic UI inspection, and hardware-aligned automatic 3D batching (with art stylization strictly opt-in via plugins).
 
 ---
