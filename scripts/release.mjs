@@ -2,15 +2,22 @@
 /**
  * One-command release helper for @orbisloom/vertecs.
  *
+ * Default mode (GitHub Trusted Publishing / OIDC — zero npm login / zero tokens):
+ *   1. Verifies clean git working tree
+ *   2. Runs `npm run check`, `npm run build`, and headless `dist/core.js` smoke test
+ *   3. Bumps version (`package.json`), commits `chore(release): v<ver>`, creates tag `v<ver>`
+ *   4. Pushes `main --follow-tags` -> triggers `.github/workflows/publish.yml` (OIDC + Provenance)
+ *
  * Usage (from repo root OR inside vertecs/):
- *   npm run vertecs:release              # bump patch (0.1.0 -> 0.1.1), check, build, npm publish (browser auth), git tag & push
- *   npm run vertecs:release:minor        # bump minor (0.1.0 -> 0.2.0)
- *   npm run vertecs:release:major        # bump major (0.1.0 -> 1.0.0)
+ *   npm run vertecs:release              # bump patch (0.2.0 -> 0.2.1) & trigger OIDC publish
+ *   npm run vertecs:release:minor        # bump minor (0.1.0 -> 0.2.0) & trigger OIDC publish
+ *   npm run vertecs:release:major        # bump major (0.2.0 -> 1.0.0) & trigger OIDC publish
  *   npm run vertecs:release -- 0.2.0     # explicit version
- *   npm run vertecs:release:dry          # verify check + build + pack without changing version or publishing
+ *   npm run vertecs:release:dry          # verify check + build + pack without changing version or pushing
  *
  * Flags:
- *   --otp=123456     Optional: pass 6-digit OTP directly instead of browser auth
+ *   --local          Publish directly from local machine via `npm publish` instead of GitHub OIDC
+ *   --otp=123456     Optional: pass 6-digit OTP when using `--local`
  *   --dry-run        Run checks, build & npm pack --dry-run only
  *   --no-push        Commit & tag locally without pushing to origin
  *   --no-tag         Do not create git tag v<version>
@@ -29,6 +36,7 @@ const PKG_PATH = path.join(ROOT, 'package.json');
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--') && !a.includes('=')));
 const dryRun = flags.has('--dry-run');
+const localPublish = flags.has('--local');
 const noPush = flags.has('--no-push');
 const noTag = flags.has('--no-tag');
 const allowDirty = flags.has('--allow-dirty');
@@ -60,7 +68,8 @@ function readPkg() {
 
 function main() {
   const pkgBefore = readPkg();
-  console.log(`\n=== OrbisLoom Release: ${pkgBefore.name}@${pkgBefore.version} (${bumpArg}${dryRun ? ', DRY-RUN' : ''}) ===`);
+  const modeLabel = dryRun ? 'DRY-RUN' : localPublish ? 'LOCAL-NPM' : 'GITHUB-OIDC';
+  console.log(`\n=== OrbisLoom Release: ${pkgBefore.name}@${pkgBefore.version} (${bumpArg}, ${modeLabel}) ===`);
 
   // 1. Ensure clean working tree
   if (!dryRun && !allowDirty) {
@@ -72,8 +81,8 @@ function main() {
     }
   }
 
-  // 2. Verify official npm registry login
-  if (!dryRun) {
+  // 2. Verify npm login ONLY when explicitly using --local publish
+  if (!dryRun && localPublish) {
     try {
       const user = capture(`npm whoami --registry=${REGISTRY}`);
       console.log(`\n[release] npm 官方源已登录: ${user}`);
@@ -83,7 +92,7 @@ function main() {
     }
   }
 
-  // 3. Full quality gate BEFORE bumping version or publishing
+  // 3. Full quality gate BEFORE bumping version or pushing
   run('npm run check');
   run('npm run build');
   run(
@@ -118,32 +127,33 @@ function main() {
     run(`npm version ${bumpArg} --no-git-tag-version`);
     const newVersion = readPkg().version;
     console.log(`\n[release] 版本已更新: ${pkgBefore.version} -> ${newVersion}`);
-    console.log('[release] 即将调用 npm publish（如弹出浏览器链接鉴权，按回车或点击链接确认即可）...');
 
-    // 5. Publish directly via --access public (lets npm trigger browser WebAuthn/link auth natively)
-    const pubArgs = [
-      'publish',
-      '--ignore-scripts',
-      '--access',
-      'public',
-      `--registry=${REGISTRY}`,
-    ];
-    if (cliOtp) pubArgs.push(`--otp=${cliOtp}`);
+    // 5. Optional local npm publish (--local only)
+    if (localPublish) {
+      const pubArgs = [
+        'publish',
+        '--ignore-scripts',
+        '--access',
+        'public',
+        `--registry=${REGISTRY}`,
+      ];
+      if (cliOtp) pubArgs.push(`--otp=${cliOtp}`);
 
-    console.log(`\n> npm ${pubArgs.map((a) => (a.startsWith('--otp=') ? '--otp=******' : a)).join(' ')}`);
-    const res = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', pubArgs, {
-      cwd: ROOT,
-      stdio: 'inherit',
-      shell: process.platform === 'win32',
-    });
+      console.log(`\n> npm ${pubArgs.map((a) => (a.startsWith('--otp=') ? '--otp=******' : a)).join(' ')}`);
+      const res = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', pubArgs, {
+        cwd: ROOT,
+        stdio: 'inherit',
+        shell: process.platform === 'win32',
+      });
 
-    if (res.status !== 0) {
-      rollbackVersion();
-      console.error('\n[release] npm publish 未完成，已自动回滚 package.json 版本号。\n');
-      process.exit(res.status ?? 1);
+      if (res.status !== 0) {
+        rollbackVersion();
+        console.error('\n[release] npm publish 未完成，已自动回滚 package.json 版本号。\n');
+        process.exit(res.status ?? 1);
+      }
     }
 
-    // 6. Commit, tag & push to GitHub
+    // 6. Commit, tag & push to GitHub (triggers OIDC Trusted Publishing on `v*` tag!)
     const filesToAdd = ['package.json'];
     if (fs.existsSync(lockPath)) {
       const tracked = spawnSync('git', ['ls-files', '--error-unmatch', 'package-lock.json'], {
@@ -164,9 +174,14 @@ function main() {
       run(noTag ? 'git push origin main' : 'git push origin main --follow-tags');
     }
 
-    console.log(`\n🎉 发布成功: ${pkgBefore.name}@${newVersion}`);
-    console.log(`   npm:    https://www.npmjs.com/package/${pkgBefore.name}`);
-    console.log(`   GitHub: https://github.com/OrbisLoom/vertecs${noTag ? '' : `/releases/tag/v${newVersion}`}\n`);
+    if (localPublish) {
+      console.log(`\n🎉 本地发布成功: ${pkgBefore.name}@${newVersion}`);
+    } else {
+      console.log(`\n🚀 已推送 v${newVersion} 标签，GitHub Actions (OIDC Trusted Publishing) 正在自动发布到 npm！`);
+      console.log('   Actions: https://github.com/OrbisLoom/vertecs/actions/workflows/publish.yml');
+    }
+    console.log(`   npm:     https://www.npmjs.com/package/${pkgBefore.name}`);
+    console.log(`   GitHub:  https://github.com/OrbisLoom/vertecs${noTag ? '' : `/releases/tag/v${newVersion}`}\n`);
   } catch (err) {
     rollbackVersion();
     console.error('\n[release] 发生异常，已回滚 package.json 版本号:', err?.message || err);

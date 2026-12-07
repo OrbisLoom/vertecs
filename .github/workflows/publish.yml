@@ -1,8 +1,12 @@
 name: Publish to npm
 
-# Manual-only (`workflow_dispatch`) so local `npm run release` tag pushes
-# don't trigger duplicate CI publish runs without NPM_TOKEN configured.
+# Triggered automatically when pushing a version tag (`v*`, e.g. `v0.2.0`),
+# or manually via workflow_dispatch. Uses npm Trusted Publishing (GitHub OIDC) —
+# zero NPM_TOKEN secrets required.
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions:
@@ -18,11 +22,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js (npm >= 11.5 for OIDC Trusted Publishing)
         uses: actions/setup-node@v4
         with:
-          node-version: 22
-          registry-url: 'https://registry.npmjs.org'
+          node-version: 24
+
+      - name: Verify Node & npm versions
+        run: node -v && npm -v
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
@@ -36,7 +42,5 @@ jobs:
       - name: Smoke-test headless dist/core.js in Node
         run: node -e "import('./dist/core.js').then(m => { const g = m.createGame(); if (!m.S || !g.world) process.exit(1); console.log('@orbisloom/vertecs/core OK:', Object.keys(m).length, 'exports'); })"
 
-      - name: Publish to npm with Provenance
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish to npm via Trusted Publishing (OIDC + Provenance)
+        run: npm publish --ignore-scripts --provenance --access public --registry=https://registry.npmjs.org/
