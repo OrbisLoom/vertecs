@@ -137,6 +137,20 @@ saves.save();
 | `src/input/` & `src/audio/` | 动作映射输入、手势、视口缓存；多通道 WebAudio 混音器、声道池与 BGM 控制器 |
 | `src/time/` · `src/environment/` · `src/text/` · `src/physics/` | `WorldClock`、历法季节、`ClimateEnvironment`、ODE `SoilHydrology`、BMFont/MSDF 富文本、空间哈希物理 |
 
+### 按需子路径能力包（`sideEffects: false`，零污染且支持 `extends` 继承扩写）
+
+以下扩展能力全部独立分包导出，**不会进入主入口 `@orbisloom/vertecs` 或 `@orbisloom/vertecs/core`**，同时支持配参开箱即用与 `class ... extends ...` 代码级继承扩写：
+
+| 子路径 | 运行时依赖 | 内容 |
+| --- | --- | --- |
+| `@orbisloom/vertecs/effects` | `three` | `ContactShadowPool`、`SpatialInstanceBatch`、`createOcclusionDither()` / `SEE_GLSL` |
+| `@orbisloom/vertecs/camera` | `three` | `CameraOrbitPlugin` / `createCameraOrbitPlugin()`（浮动渲染原点、被动指针合帧、`protected` 钩子） |
+| `@orbisloom/vertecs/postprocess` | `three` | 懒加载 `PostProcessPlugin` / `createPostProcessPlugin()`（`GTAOPass`、`UnrealBloomPass`、`createExtraPasses()`） |
+| `@orbisloom/vertecs/replay` | **零依赖** | `CommandLog`、`installCommandLog()`、`replayLog()`、`worldDigest()` |
+| `@orbisloom/vertecs/storage` | **零依赖** | `LoadProgress`、`createPersistCache()`（IndexedDB 缓存，无头环境平滑降级） |
+| `@orbisloom/vertecs/neural/schema` | **零依赖** | `SemanticVisual`、`WORLD_STYLE`、24-bit 可逆 `EntityId` 色码、`VTNL` 二进制条件帧编解码 |
+| `@orbisloom/vertecs/neural` | `three` | `GreyboxConditionPlugin`（WebGL2 MRT / 回退）、`NeuralRendererPlugin`、`MockStylizerTransport`、`WebSocketNeuralTransport`、`WebRtcNeuralTransport` |
+
 ## 性能基准（当前实测配置）
 
 > **测试平台**：Intel Core i7-14700K (20核28线程) · 64 GB RAM · NVIDIA GeForce RTX 5090 D · Windows 11 · Node.js `v24.22.1` · Chrome `158`（1280×720，每项均独立重启全新 Chrome 进程与临时 Profile）

@@ -6,7 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
 ### Added
+- **Slot-Based Dynamic Assembly & Atomic Hot-Swap (`core/` · `app/` · `renderer/host/`)**:
+  - `World.setSystemEnabled()`, `World.isSystemEnabled()`, `World.setSystemsEnabledByOwner()`, and transactional `World.replaceSystem()` with automatic rollback on `init()` failure.
+  - `Plugin.slot` capability slots, `'slot:<name>'` dependency contracts, `Game.swap(slotOrId, next, { transferEntities })`, `Game.setPluginEnabled()`, `Game.getPluginBySlot()`, and `Game.inspectPlugins()`.
+  - `ScenePlugin.slot`, `SceneHost.swap(slotOrName, next)`, `SceneHost.setPluginEnabled()`, and `RenderPipeline.setPassesEnabledByOwner()` with automatic owner pass cleanup and rollback on `mount()` failure.
+- **Six Tree-Shakeable Opt-In Subpath Kits (`sideEffects: false`, zero pollution of `index.ts` or `core`)**:
+  - `@orbisloom/vertecs/effects`: inheritable `ContactShadowPool`, `SpatialInstanceBatch`, and `createOcclusionDither()` / `SEE_GLSL`.
+  - `@orbisloom/vertecs/camera`: inheritable `CameraOrbitPlugin` (`createCameraOrbitPlugin`) with `protected` template hooks and floating render-origin support.
+  - `@orbisloom/vertecs/postprocess`: inheritable lazy `PostProcessPlugin` (`createPostProcessPlugin`) keeping `EffectComposer` / `GTAOPass` / `UnrealBloomPass` strictly out of the main bundle.
+  - `@orbisloom/vertecs/replay` *(headless, zero Three.js)*: inheritable `CommandLog`, `installCommandLog()`, `replayLog()`, and `worldDigest()`.
+  - `@orbisloom/vertecs/storage` *(headless, zero Three.js)*: monotonic `LoadProgress` and IndexedDB `createPersistCache()`.
+  - `@orbisloom/vertecs/neural` + headless `@orbisloom/vertecs/neural/schema`: `SemanticVisual`, `WORLD_STYLE`, bijective 24-bit `encodeEntityIdColor` / `decodeEntityIdColor`, `VTNL` / `VIMG` wire codecs, inheritable `GreyboxConditionPlugin` (WebGL2 single-pass MRT + fallback), inheritable `NeuralRendererPlugin`, and vendor-neutral `MockStylizerTransport`, `WebSocketNeuralTransport` (`request-response` & `push` modes), and `WebRtcNeuralTransport`.
+- **Engine Core & Presentation Enhancements**:
+  - `InstancedEffectPool` dynamic batched pool, `InputLayerStack`, `UIHost` standalone/shared HUD host, and procedural WebAudio synthesis backend (`AudioService` / `WebAudioBackend`).
+  - One-command npm release script (`scripts/release.mjs`) with quality gate, smoke check, and automatic version rollback.
+
+### Fixed
+- `ThreeStage2D`: preserve and restore renderer `clearColor` / `clearAlpha` when clearing transparent UI stages.
+- `UIHost`: crisp DPR text scaling and portrait aspect-ratio layout handling.
+- `WebSocketNeuralTransport`: resolve immediately when connecting to an already-open socket and support compressed `VIMG` push frames & control messages.
+
+### Earlier (0.1.x Hardening)
 - **Zero-Three.js Headless Entrypoint (`vertecs/core`)** & **Optional Dual WebGL2 / WebGPU Backend (`vertecs/webgpu`)**:
   - `vertecs/core` builds and runs natively in Node.js with zero Three.js, WebGL, or DOM dependencies.
   - `createSceneHostAsync()` supports `'webgl' | 'webgpu' | 'auto'` with compile-time dead-code elimination via `__VERTECS_BACKEND__`.

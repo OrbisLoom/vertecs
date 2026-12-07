@@ -137,6 +137,20 @@ saves.save();
 | `src/input/` & `src/audio/` | Action-mapped input, gestures, viewport cache; multi-channel WebAudio mixer, voice pool, BGM controller |
 | `src/time/` · `src/environment/` · `src/text/` · `src/physics/` | `WorldClock`, calendar/seasons, `ClimateEnvironment`, ODE `SoilHydrology`, BMFont/MSDF rich text, spatial-hash physics |
 
+### Opt-In Subpath Kits (`sideEffects: false`, Tree-Shakeable & Subclassable)
+
+All optional kits live behind dedicated subpath exports (never pulled into `@orbisloom/vertecs` or `@orbisloom/vertecs/core`) and support both options configuration and OOP `class ... extends ...` customization:
+
+| Subpath | Runtime Deps | Contents |
+| --- | --- | --- |
+| `@orbisloom/vertecs/effects` | `three` | `ContactShadowPool`, `SpatialInstanceBatch`, `createOcclusionDither()` / `SEE_GLSL` |
+| `@orbisloom/vertecs/camera` | `three` | `CameraOrbitPlugin` / `createCameraOrbitPlugin()` (floating origin, passive pointer latch, `protected` hooks) |
+| `@orbisloom/vertecs/postprocess` | `three` | Lazy `PostProcessPlugin` / `createPostProcessPlugin()` (`GTAOPass`, `UnrealBloomPass`, custom `createExtraPasses()`) |
+| `@orbisloom/vertecs/replay` | **Zero** | `CommandLog`, `installCommandLog()`, `replayLog()`, `worldDigest()` |
+| `@orbisloom/vertecs/storage` | **Zero** | `LoadProgress`, `createPersistCache()` (IndexedDB with Node.js fallback) |
+| `@orbisloom/vertecs/neural/schema` | **Zero** | `SemanticVisual`, `WORLD_STYLE`, bijective 24-bit `EntityId` color codec, `VTNL` binary wire codec |
+| `@orbisloom/vertecs/neural` | `three` | `GreyboxConditionPlugin` (MRT/fallback), `NeuralRendererPlugin`, `MockStylizerTransport`, `WebSocketNeuralTransport`, `WebRtcNeuralTransport` |
+
 ## Benchmarks
 
 > **Test Environment**: Intel Core i7-14700K (20C/28T) · 64 GB RAM · NVIDIA GeForce RTX 5090 D · Windows 11 · Node.js `v24.22.1` · Chrome `158` (1280×720, isolated fresh browser process & temp profile per run)
