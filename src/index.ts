@@ -1,5 +1,6 @@
 // ── Core ECS & Loop ──
 export { World } from './core/World';
+export type { ReplaceSystemOptions } from './core/World';
 export { Entity } from './core/Entity';
 export { Component } from './core/Component';
 export type { ComponentJsxDataProps } from './core/Component';

@@ -471,6 +471,7 @@ export interface ScheduledSystemInfo {
     readonly priority: number;
     readonly realm: SystemRealm;
     readonly owner: string;
+    readonly enabled?: boolean;
     readonly access?: SystemAccess;
     readonly readPaths: readonly string[];
     readonly emitPaths: readonly string[];

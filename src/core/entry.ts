@@ -7,6 +7,7 @@
 
 // ── Core ECS & Fixed-Timestep Loop ──
 export { World } from './World';
+export type { ReplaceSystemOptions } from './World';
 export { Entity } from './Entity';
 export { Component } from './Component';
 export type { ComponentJsxDataProps } from './Component';

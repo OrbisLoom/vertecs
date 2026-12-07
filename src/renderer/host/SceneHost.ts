@@ -41,6 +41,11 @@ export interface SceneFrameState {
 
 export interface ScenePlugin {
     readonly name: string;
+    /**
+     * Optional capability slot (e.g. `'renderer.surface'`, `'renderer.condition'`, `'renderer.camera'`, `'renderer.post'`).
+     * At most one plugin may occupy a slot at a time, enabling zero-downtime `host.swap(slot, next)`.
+     */
+    readonly slot?: string;
     /** Lower values mount/run earlier (default 0). */
     readonly priority?: number;
     mount?(ctx: SceneContext): void;
@@ -188,6 +193,8 @@ export class SceneHost {
     private readonly resources = new Map<ResourceKey<unknown>, unknown>();
     private readonly plugins: ScenePlugin[] = [];
     private readonly pluginMap = new Map<string, ScenePlugin>();
+    private readonly slotMap = new Map<string, ScenePlugin>();
+    private readonly pluginEnabled = new Map<string, boolean>();
     private readonly overlays = new Map<string, OverlayCameraEntry>();
     private sortedOverlays: OverlayCameraEntry[] = [];
     private readonly _frameState: {
@@ -410,28 +417,117 @@ export class SceneHost {
         return this.pluginMap.has(name);
     }
 
+    /** Resolves the currently active `ScenePlugin` occupying a capability `slot`. */
+    getPluginBySlot(slot: string): ScenePlugin | undefined {
+        return this.slotMap.get(slot);
+    }
+
+    /** Pauses or resumes a mounted `ScenePlugin` (its frame hooks & owned pipeline passes) without disposing GPU state. */
+    setPluginEnabled(name: string, enabled: boolean): boolean {
+        if (!this.pluginMap.has(name)) return false;
+        this.pluginEnabled.set(name, enabled);
+        this.pipeline.setPassesEnabledByOwner(name, enabled);
+        return true;
+    }
+
+    /** Returns whether a mounted `ScenePlugin` is currently enabled. */
+    isPluginEnabled(name: string): boolean {
+        return this.pluginMap.has(name) && this.pluginEnabled.get(name) !== false;
+    }
+
     /** Installs a `ScenePlugin`, invoking `mount()` immediately and sorting execution order by `priority`. */
     use(plugin: ScenePlugin): this {
         if (this.disposed) throw new Error('SceneHost: cannot install plugin on a disposed host');
         if (this.pluginMap.has(plugin.name)) {
             throw new Error(`SceneHost: duplicate plugin "${plugin.name}"`);
         }
+        if (plugin.slot && this.slotMap.has(plugin.slot)) {
+            const occupant = this.slotMap.get(plugin.slot)!;
+            throw new Error(
+                `SceneHost: slot "${plugin.slot}" is already occupied by "${occupant.name}". Use host.swap("${plugin.slot}", next) to replace it.`,
+            );
+        }
         this.pluginMap.set(plugin.name, plugin);
+        if (plugin.slot) this.slotMap.set(plugin.slot, plugin);
+        this.pluginEnabled.set(plugin.name, true);
         this.plugins.push(plugin);
         this.plugins.sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0));
-        plugin.mount?.(this.ctx);
+        try {
+            plugin.mount?.(this.ctx);
+        } catch (err) {
+            this.unuse(plugin.name);
+            throw err;
+        }
         return this;
     }
 
-    /** Cleanly uninstalls a `ScenePlugin` by name and calls its `dispose()` hook. */
+    /** Cleanly uninstalls a `ScenePlugin` by name, invokes `dispose()`, and reclaims any owned `RenderPipeline` passes. */
     unuse(name: string): boolean {
         const plugin = this.pluginMap.get(name);
         if (!plugin) return false;
         this.pluginMap.delete(name);
+        this.pluginEnabled.delete(name);
+        if (plugin.slot && this.slotMap.get(plugin.slot) === plugin) {
+            this.slotMap.delete(plugin.slot);
+        }
         const idx = this.plugins.indexOf(plugin);
         if (idx >= 0) this.plugins.splice(idx, 1);
-        plugin.dispose?.(this.ctx);
+        try {
+            plugin.dispose?.(this.ctx);
+        } finally {
+            this.pipeline.removePassesByOwner(plugin.name);
+        }
         return true;
+    }
+
+    /**
+     * Atomically hot-swaps a mounted `ScenePlugin` (resolved by `slot` or plugin `name`) with `next`.
+     * Syncs current viewport size & graphics settings to `next`, and rolls back to the previous plugin if `next.mount()` throws.
+     */
+    swap(slotOrName: string, next: ScenePlugin): this {
+        if (this.disposed) throw new Error('SceneHost: cannot swap plugin on a disposed host');
+        const prev = this.slotMap.get(slotOrName) ?? this.pluginMap.get(slotOrName);
+        if (!prev) {
+            this.use(next);
+            this.syncNewPluginState(next);
+            return this;
+        }
+        if (prev === next) return this;
+        if (next.slot && this.slotMap.has(next.slot) && this.slotMap.get(next.slot) !== prev) {
+            throw new Error(
+                `SceneHost: cannot swap into slot "${next.slot}" because it is occupied by "${this.slotMap.get(next.slot)!.name}".`,
+            );
+        }
+        if (this.pluginMap.has(next.name) && this.pluginMap.get(next.name) !== prev) {
+            throw new Error(`SceneHost: duplicate plugin "${next.name}"`);
+        }
+
+        const prevEnabled = this.isPluginEnabled(prev.name);
+        this.unuse(prev.name);
+        try {
+            this.use(next);
+            this.syncNewPluginState(next);
+            if (!prevEnabled) this.setPluginEnabled(next.name, false);
+        } catch (err) {
+            try {
+                this.use(prev);
+                this.syncNewPluginState(prev);
+                if (!prevEnabled) this.setPluginEnabled(prev.name, false);
+            } catch {
+                /* best-effort rollback */
+            }
+            throw err;
+        }
+        return this;
+    }
+
+    private syncNewPluginState(plugin: ScenePlugin): void {
+        if (this.width > 0 && this.height > 0) {
+            plugin.resize?.(this.ctx, this.width, this.height);
+        }
+        if (Object.keys(this.graphics).length > 0) {
+            plugin.setGraphics?.(this.ctx, this.graphics);
+        }
     }
 
     /** Updates host viewport dimensions and notifies all plugins. */
@@ -482,7 +578,9 @@ export class SceneHost {
         for (const k in m) delete m[k];
         if (this.disposed) return frame;
         for (let i = 0; i < this.plugins.length; i++) {
-            this.plugins[i].beforeRender?.(this.ctx, frame);
+            const p = this.plugins[i];
+            if (this.pluginEnabled.get(p.name) === false) continue;
+            p.beforeRender?.(this.ctx, frame);
         }
         this.pipeline.renderFrame(dtSec);
         if (this.sortedOverlays.length > 0 && typeof this.renderer.render === 'function') {
@@ -497,7 +595,9 @@ export class SceneHost {
             this.renderer.autoClear = prevAutoClear;
         }
         for (let i = 0; i < this.plugins.length; i++) {
-            this.plugins[i].afterRender?.(this.ctx, frame);
+            const p = this.plugins[i];
+            if (this.pluginEnabled.get(p.name) === false) continue;
+            p.afterRender?.(this.ctx, frame);
         }
         return frame;
     }
@@ -536,6 +636,8 @@ export class SceneHost {
         }
         this.plugins.length = 0;
         this.pluginMap.clear();
+        this.slotMap.clear();
+        this.pluginEnabled.clear();
         this.overlays.clear();
         this.sortedOverlays.length = 0;
         this.resources.clear();

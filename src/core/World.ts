@@ -19,11 +19,29 @@ import {
     type SystemDefinition,
 } from './defineSystem';
 
+export interface ReplaceSystemOptions {
+    /** Override phase for the replacement system (defaults to new system's declared phase or old system's phase). */
+    readonly phase?: SystemPhase;
+    /** Override priority for the replacement system (defaults to new system's declared priority or old system's priority). */
+    readonly priority?: number;
+    /** Override owning plugin ID (defaults to old system's owner). */
+    readonly owner?: string;
+    /** Preserve the previous system's enabled flag (default `true`). */
+    readonly preserveEnabled?: boolean;
+}
+
 interface SystemEntry {
     system: System;
+    name: string;
     phase: SystemPhase;
     priority: number;
     owner: string;
+    enabled: boolean;
+}
+
+function resolveSystemName(system: System): string {
+    if (system instanceof DeclaredSystem) return system.meta.name;
+    return system.constructor.name || 'AnonymousSystem';
 }
 
 /**
@@ -203,7 +221,14 @@ export class World {
         const resolvedPhase = phase ?? meta?.phase ?? classPhase ?? SystemPhase.PRE_PHYSICS;
         const resolvedPriority = priority ?? meta?.priority ?? 0;
         system._setWorld(this);
-        this.systems.push({ system, phase: resolvedPhase, priority: resolvedPriority, owner });
+        this.systems.push({
+            system,
+            name: resolveSystemName(system),
+            phase: resolvedPhase,
+            priority: resolvedPriority,
+            owner,
+            enabled: true,
+        });
         this.systemsDirty = true;
         system.init();
         return this;
@@ -228,6 +253,84 @@ export class World {
             }
         }
         return this;
+    }
+
+    private findSystemIndex(target: System | string): number {
+        if (typeof target === 'string') {
+            return this.systems.findIndex((s) => s.name === target);
+        }
+        return this.systems.findIndex((s) => s.system === target);
+    }
+
+    /** 运行时启停单个系统（按实例或名称），不销毁内部状态、热路径零分配 */
+    setSystemEnabled(target: System | string, enabled: boolean): boolean {
+        const idx = this.findSystemIndex(target);
+        if (idx === -1) return false;
+        this.systems[idx].enabled = enabled;
+        return true;
+    }
+
+    /** 查询系统当前是否启用（找不到时返回 false） */
+    isSystemEnabled(target: System | string): boolean {
+        const idx = this.findSystemIndex(target);
+        return idx !== -1 && this.systems[idx].enabled;
+    }
+
+    /** 批量启停指定插件 owner 名下的全部系统 */
+    setSystemsEnabledByOwner(owner: string, enabled: boolean): number {
+        if (!owner) return 0;
+        let count = 0;
+        for (let i = 0; i < this.systems.length; i++) {
+            if (this.systems[i].owner === owner) {
+                this.systems[i].enabled = enabled;
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * 原子热替换已有系统：先销毁旧系统再挂载并 init 新系统；
+     * 若新系统 init() 抛错，自动回滚恢复旧系统，不让世界处于半残状态。
+     */
+    replaceSystem(
+        target: System | string,
+        next: System | SystemDefinition<any, any>,
+        options: ReplaceSystemOptions = {},
+    ): System {
+        const idx = this.findSystemIndex(target);
+        if (idx === -1) {
+            const label = typeof target === 'string' ? target : resolveSystemName(target);
+            throw new Error(`[Vertecs] World.replaceSystem: target system "${label}" is not registered.`);
+        }
+        const prev = this.systems[idx];
+        const nextSystem = isSystemDefinition(next) ? next.create() : next;
+        const meta = nextSystem instanceof DeclaredSystem ? nextSystem.meta : undefined;
+        const classPhase = (nextSystem as { phase?: SystemPhase }).phase;
+        const nextEntry: SystemEntry = {
+            system: nextSystem,
+            name: resolveSystemName(nextSystem),
+            phase: options.phase ?? meta?.phase ?? classPhase ?? prev.phase,
+            priority: options.priority ?? meta?.priority ?? prev.priority,
+            owner: options.owner ?? prev.owner,
+            enabled: options.preserveEnabled === false ? true : prev.enabled,
+        };
+
+        prev.system.destroy();
+        nextSystem._setWorld(this);
+        this.systems[idx] = nextEntry;
+        this.systemsDirty = true;
+        try {
+            nextSystem.init();
+            return nextSystem;
+        } catch (err) {
+            try { nextSystem.destroy(); } catch { /* ignore cleanup error */ }
+            prev.system._setWorld(this);
+            this.systems[idx] = prev;
+            this.systemsDirty = true;
+            try { prev.system.init(); } catch { /* best-effort rollback */ }
+            throw err;
+        }
     }
 
     /** 当前已注册系统数量 */
@@ -259,6 +362,7 @@ export class World {
                     priority: entry.priority,
                     realm: m.realm,
                     owner: entry.owner,
+                    enabled: entry.enabled,
                     access: m.access,
                     readPaths: m.readPaths,
                     emitPaths: m.emitPaths,
@@ -266,11 +370,12 @@ export class World {
                 continue;
             }
             out.push({
-                name: entry.system.constructor.name || 'AnonymousSystem',
+                name: entry.name,
                 phase: entry.phase,
                 priority: entry.priority,
                 realm: inferRealm(entry.phase),
                 owner: entry.owner,
+                enabled: entry.enabled,
                 readPaths: [],
                 emitPaths: [],
             });
@@ -307,7 +412,9 @@ export class World {
         this.ensureSorted();
         const systems = this.systems;
         for (let i = 0; i < systems.length; i++) {
-            systems[i].system.update(dt);
+            const entry = systems[i];
+            if (!entry.enabled) continue;
+            entry.system.update(dt);
         }
         this.flushDestroy();
         this.events.flushFrame();
@@ -326,6 +433,7 @@ export class World {
         const systems = this.systems;
         for (let i = 0; i < systems.length; i++) {
             const entry = systems[i];
+            if (!entry.enabled) continue;
             if (entry.phase >= minPhase && entry.phase <= maxPhase) {
                 entry.system.update(dt);
             }

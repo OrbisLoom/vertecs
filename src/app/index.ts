@@ -13,4 +13,4 @@ export type {
     PluginGroupEntry,
 } from './plugin';
 export { createGame } from './createGame';
-export type { Game, CreateGameOptions, UnuseOptions } from './createGame';
+export type { Game, CreateGameOptions, UnuseOptions, SwapPluginOptions, PluginStatusInfo } from './createGame';

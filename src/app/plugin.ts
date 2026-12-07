@@ -88,13 +88,17 @@ export interface PluginContext extends PluginScope {
 
 export interface Plugin {
     readonly id: string;
-    /** Plugin IDs that must already be installed before this plugin can be used */
+    /** Optional capability slot (e.g. `'ai.brain'`, `'physics.solver'`). At most one plugin may occupy a slot at a time, enabling slot-based `game.swap()` and `'slot:<name>'` dependencies. */
+    readonly slot?: string;
+    /** Plugin IDs or `'slot:<slotName>'` capabilities that must already be installed before this plugin can be used */
     readonly requires?: readonly string[];
     setup(ctx: PluginContext): void | (() => void);
 }
 
 export interface PluginSpec {
     readonly id: string;
+    /** Optional capability slot for hot-swapping & decoupled `'slot:<name>'` requirements */
+    readonly slot?: string;
     readonly requires?: readonly string[];
     setup(ctx: PluginContext): void | (() => void);
 }
@@ -118,6 +122,7 @@ export function definePlugin(
     }
     return {
         id: idOrSpec.id,
+        slot: idOrSpec.slot,
         requires: idOrSpec.requires,
         setup: idOrSpec.setup,
     };

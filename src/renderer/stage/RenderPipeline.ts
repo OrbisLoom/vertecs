@@ -187,6 +187,20 @@ export class RenderPipeline {
         }
     }
 
+    /** Enable or disable all passes registered under a given plugin owner */
+    setPassesEnabledByOwner(owner: string, enabled: boolean): number {
+        if (!owner) return 0;
+        let count = 0;
+        for (const entry of this.byId.values()) {
+            if (entry.owner === owner) {
+                entry.pass.enabled = enabled;
+                count++;
+            }
+        }
+        if (count > 0) this._offscreenDirty = true;
+        return count;
+    }
+
     setPassEnabled(id: string, enabled: boolean): void {
         const entry = this.byId.get(id);
         if (entry) {
