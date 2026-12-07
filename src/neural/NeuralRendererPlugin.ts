@@ -40,12 +40,13 @@ export interface NeuralRendererHandle {
     setSplitRatio(ratio: number): void;
     setDebugChannel(channel: NeuralChannelName): void;
     swapTransport(next: NeuralTransport | null): Promise<void>;
+    sendControl(message: Record<string, unknown>): void;
 }
 
 export const NEURAL_RENDERER = createSceneResourceKey<NeuralRendererHandle>('vertecs.scene.neuralRenderer');
 
 export interface NeuralRendererPluginOptions {
-    /** Pluggable inference transport (e.g. `MockStylizerTransport`, `WebSocketNeuralTransport`, or custom subclass). */
+    /** Pluggable inference transport (e.g. `MockStylizerTransport`, `WebSocketNeuralTransport`, `WebRtcNeuralTransport`, or custom subclass). */
     readonly transport?: NeuralTransport | null;
     /** Initial composite mode (default `'neural'`). */
     readonly mode?: NeuralCompositeMode;
@@ -59,6 +60,10 @@ export interface NeuralRendererPluginOptions {
     readonly maxInFlight?: number;
     /** Timeout in ms without a fresh neural frame before smoothly falling back to greybox (default `600`). */
     readonly fallbackTimeoutMs?: number;
+    /** Grace window in ms before the very first frame arrives (default `Math.max(fallbackTimeoutMs, 5000)` for chunk-AR cold start). */
+    readonly coldStartTimeoutMs?: number;
+    /** Automatically invoke `transport.connect()` during `mount()` when available (default `true`). */
+    readonly autoConnect?: boolean;
     /** RenderPipeline group name disabled during active neural mode to skip heavy traditional passes (default `'traditional'`). */
     readonly traditionalPassGroup?: string;
     /** Options used to auto-create an internal `GreyboxConditionPlugin` if the `SceneHost` does not already provide one. */
@@ -135,6 +140,8 @@ export class NeuralRendererPlugin implements ScenePlugin {
     protected readonly targetInferFps: number;
     protected readonly maxInFlight: number;
     protected readonly fallbackTimeoutMs: number;
+    protected readonly coldStartTimeoutMs: number;
+    protected readonly autoConnect: boolean;
     protected readonly traditionalPassGroup: string;
     protected readonly compositePassId: string;
 
@@ -181,6 +188,8 @@ export class NeuralRendererPlugin implements ScenePlugin {
         this.targetInferFps = Math.max(1, opts.targetInferFps ?? 30);
         this.maxInFlight = Math.max(1, opts.maxInFlight ?? 1);
         this.fallbackTimeoutMs = Math.max(50, opts.fallbackTimeoutMs ?? 600);
+        this.coldStartTimeoutMs = Math.max(this.fallbackTimeoutMs, opts.coldStartTimeoutMs ?? 5000);
+        this.autoConnect = opts.autoConnect ?? true;
         this.traditionalPassGroup = opts.traditionalPassGroup ?? 'traditional';
         this.compositePassId = `${this.name}.composite`;
 
@@ -194,6 +203,7 @@ export class NeuralRendererPlugin implements ScenePlugin {
             setSplitRatio: (r) => self.setSplitRatio(r),
             setDebugChannel: (ch) => self.setDebugChannel(ch),
             swapTransport: (next) => self.swapTransport(next),
+            sendControl: (msg) => self.sendControl(msg),
         };
     }
 
@@ -226,6 +236,11 @@ export class NeuralRendererPlugin implements ScenePlugin {
         this.debugChannel = channel;
     }
 
+    /** Sends an out-of-band control message (e.g. prompt update, anchor frame, reset) to the active transport. */
+    sendControl(message: Record<string, unknown>): void {
+        this.transport?.sendControl?.(message);
+    }
+
     /** Hot-swaps the underlying inference transport without unmounting the renderer plugin. */
     async swapTransport(next: NeuralTransport | null): Promise<void> {
         this.abortCtrl?.abort();
@@ -235,6 +250,13 @@ export class NeuralRendererPlugin implements ScenePlugin {
         this.transport?.dispose?.();
         this.transport = next;
         this.inFlight = 0;
+        this.lastSourceFrameSeq = 0;
+        this.lastSubmitMs = -Infinity;
+        this.lastOutputMs = -Infinity;
+        this.lastRttMs = 0;
+        this.completedFrames = 0;
+        this.droppedFrames = 0;
+        this.setFallback(true, 'coldStart');
         if (next) {
             if (next.onFrame) {
                 this.transportUnsub = next.onFrame((frame) => this.acceptOutputFrame(frame, performance.now()));
@@ -388,6 +410,12 @@ export class NeuralRendererPlugin implements ScenePlugin {
         if (this.mode !== 'passthrough' && this.mode !== 'greybox') {
             if (this.lastOutputMs > -Infinity && nowMs - this.lastOutputMs > this.fallbackTimeoutMs) {
                 this.setFallback(true, 'timeout');
+            } else if (
+                this.lastOutputMs === -Infinity &&
+                this.lastSubmitMs > -Infinity &&
+                nowMs - this.lastSubmitMs > this.coldStartTimeoutMs
+            ) {
+                this.setFallback(true, 'coldStart');
             }
         }
         if (!this.shouldSubmitFrame(packet, nowMs)) {
@@ -397,6 +425,7 @@ export class NeuralRendererPlugin implements ScenePlugin {
             return;
         }
 
+        const isPush = this.transport?.deliveryMode === 'push';
         this.inFlight++;
         this.submittedFrames++;
         this.lastSubmitMs = nowMs;
@@ -408,7 +437,7 @@ export class NeuralRendererPlugin implements ScenePlugin {
             .then((frame) => {
                 this.inFlight = Math.max(0, this.inFlight - 1);
                 if (!frame) {
-                    this.droppedFrames++;
+                    if (!isPush) this.droppedFrames++;
                     return;
                 }
                 this.acceptOutputFrame(frame, performance.now(), tSubmit);
@@ -473,6 +502,13 @@ export class NeuralRendererPlugin implements ScenePlugin {
 
         if (this.transport?.onFrame) {
             this.transportUnsub = this.transport.onFrame((frame) => this.acceptOutputFrame(frame, performance.now()));
+        }
+        if (this.autoConnect && this.transport?.connect) {
+            void Promise.resolve()
+                .then(() => this.transport?.connect?.())
+                .catch(() => {
+                    this.setFallback(true, 'error');
+                });
         }
 
         ctx.pipeline.addPass(

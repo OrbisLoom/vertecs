@@ -16,11 +16,14 @@ import {
     GREYBOX_CONDITION,
     MockStylizerTransport,
     WebSocketNeuralTransport,
+    WebRtcNeuralTransport,
     NeuralRendererPlugin,
     NEURAL_RENDERER,
     type NeuralConditionPacket,
     type NeuralOutputFrame,
     type WebSocketLike,
+    type RtcDataChannelLike,
+    type RtcPeerConnectionLike,
 } from '../src/neural';
 
 function createMockRenderer(): T.WebGLRenderer {
@@ -315,5 +318,188 @@ describe('Opt-in Kit: GreyboxConditionPlugin & NeuralRendererPlugin', () => {
         expect(out!.sourceFrameSeq).toBe(9);
         expect('rgba' in out!.image && out!.image.width).toBe(4);
         transport.dispose();
+    });
+
+    it('WebSocketNeuralTransport supports push streaming mode (multi-frame chunk output without false drop counts)', async () => {
+        const listeners = new Map<string, Set<(ev: any) => void>>();
+        const sentControls: string[] = [];
+        const receivedControls: unknown[] = [];
+        const fakeWs: WebSocketLike = {
+            readyState: 1,
+            bufferedAmount: 0,
+            binaryType: 'arraybuffer',
+            send(data) {
+                if (typeof data === 'string') {
+                    sentControls.push(data);
+                    for (const cb of listeners.get('message') ?? []) cb({ data: JSON.stringify({ ok: true, echo: true }) });
+                    return;
+                }
+                // Simulate chunk-autoregressive server pushing 3 frames asynchronously for 1 VTNL input
+                for (let k = 0; k < 3; k++) {
+                    const resp = new ArrayBuffer(12 + 2 * 2 * 4);
+                    const view = new DataView(resp);
+                    view.setUint32(0, 1 + k, true);
+                    view.setUint32(4, 2, true);
+                    view.setUint32(8, 2, true);
+                    new Uint8Array(resp, 12).fill(180 + k * 10);
+                    for (const cb of listeners.get('message') ?? []) cb({ data: resp });
+                }
+            },
+            close() {},
+            addEventListener(type, fn) {
+                if (!listeners.has(type)) listeners.set(type, new Set());
+                listeners.get(type)!.add(fn);
+            },
+            removeEventListener(type, fn) {
+                listeners.get(type)?.delete(fn);
+            },
+        };
+
+        const world = new World();
+        const cam = new T.PerspectiveCamera(45, 16 / 9, 0.5, 200);
+        const transport = new WebSocketNeuralTransport({
+            url: 'ws://127.0.0.1:8090/ws/vtnl',
+            mode: 'push',
+            channels: ['greybox'],
+            webSocketFactory: () => fakeWs,
+            onControlMessage: (m) => receivedControls.push(m),
+        });
+        const neural = new NeuralRendererPlugin({
+            transport,
+            mode: 'neural',
+            targetInferFps: 1000,
+            condition: { world, resolution: [64, 36] },
+        });
+        const host = new SceneHost({ renderer: createMockRenderer(), camera: cam });
+        host.use(neural);
+
+        host.renderFrame(0.016, 0.016);
+        await new Promise((r) => setTimeout(r, 20));
+
+        neural.sendControl({ type: 'prompt', prompt: 'coastal harbor at dusk' });
+        expect(sentControls.length).toBe(1);
+        expect(JSON.parse(sentControls[0])).toEqual({ type: 'prompt', prompt: 'coastal harbor at dusk' });
+        expect(receivedControls).toEqual([{ ok: true, echo: true }]);
+
+        // Push transport returned null from submit(), so droppedFrames must stay 0 while 3 chunk frames completed
+        const stats = neural.getStats();
+        expect(stats.completedFrames).toBe(3);
+        expect(stats.droppedFrames).toBe(0);
+        expect(stats.usingFallback).toBe(false);
+        host.dispose();
+    });
+
+    it('WebRtcNeuralTransport performs SDP offer/answer signaling and syncs WORLD_STYLE prompts over DataChannel', async () => {
+        const sentDcMessages: string[] = [];
+        const dcListeners = new Map<string, Set<(ev: any) => void>>();
+        const fakeDc: RtcDataChannelLike = {
+            readyState: 'open',
+            send(data) {
+                sentDcMessages.push(String(data));
+            },
+            close() {},
+            addEventListener(type, fn) {
+                if (!dcListeners.has(type)) dcListeners.set(type, new Set());
+                dcListeners.get(type)!.add(fn);
+            },
+        };
+
+        let remoteDesc: RTCSessionDescriptionInit | null = null;
+        let closed = false;
+        const fakePc: RtcPeerConnectionLike = {
+            localDescription: null,
+            connectionState: 'new',
+            iceGatheringState: 'complete',
+            createDataChannel() {
+                return fakeDc;
+            },
+            addTransceiver() {},
+            async createOffer() {
+                return { type: 'offer', sdp: 'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n' };
+            },
+            async setLocalDescription(desc) {
+                (this as { localDescription: RTCSessionDescriptionInit | null }).localDescription = desc;
+            },
+            async setRemoteDescription(desc) {
+                remoteDesc = desc;
+            },
+            addEventListener() {},
+            close() {
+                closed = true;
+            },
+        };
+
+        let exchangedOffer: RTCSessionDescriptionInit | null = null;
+        const transport = new WebRtcNeuralTransport({
+            exchangeOffer: async (offer) => {
+                exchangedOffer = offer;
+                return { type: 'answer', sdp: 'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=sendrecv\r\n' };
+            },
+            peerConnectionFactory: () => fakePc,
+        });
+
+        await transport.connect();
+        expect((exchangedOffer as RTCSessionDescriptionInit | null)?.type).toBe('offer');
+        expect((remoteDesc as RTCSessionDescriptionInit | null)?.type).toBe('answer');
+
+        const dummyPacket: NeuralConditionPacket = {
+            frameSeq: 1,
+            simTimeSec: 0.1,
+            width: 4,
+            height: 2,
+            camera: {
+                viewMatrix: new Array(16).fill(0),
+                projectionMatrix: new Array(16).fill(0),
+                worldPosition: [0, 0, 0],
+                forward: [0, 0, -1],
+                fovDeg: 45,
+                near: 0.1,
+                far: 100,
+                deltaPosition: [0, 0, 0],
+                deltaYawPitchDeg: [0, 0],
+            },
+            entities: [],
+            textures: {},
+            metadata: {
+                frameSeq: 1,
+                simTimeSec: 0.1,
+                width: 4,
+                height: 2,
+                channels: ['greybox'],
+                camera: {
+                    viewMatrix: new Array(16).fill(0),
+                    projectionMatrix: new Array(16).fill(0),
+                    worldPosition: [0, 0, 0],
+                    forward: [0, 0, -1],
+                    fovDeg: 45,
+                    near: 0.1,
+                    far: 100,
+                    deltaPosition: [0, 0, 0],
+                    deltaYawPitchDeg: [0, 0],
+                },
+                worldStyle: {
+                    globalPrompt: 'flotsam dark ink coastal world',
+                    globalSeed: 1,
+                    envPrompt: 'sunny breeze',
+                },
+                entities: [],
+            },
+            readPixelsAsync: async () => null,
+        };
+
+        // First submit syncs prompt; second identical submit is deduped
+        expect(await transport.submit(dummyPacket, new AbortController().signal)).toBeNull();
+        expect(await transport.submit(dummyPacket, new AbortController().signal)).toBeNull();
+        transport.setAnchorImage('AAAA', true);
+        transport.resetSession();
+
+        expect(sentDcMessages.map((m) => JSON.parse(m))).toEqual([
+            { type: 'prompt', prompt: 'flotsam dark ink coastal world. sunny breeze', reset: false },
+            { type: 'anchor', imageBase64: 'AAAA', reset: true },
+            { type: 'reset' },
+        ]);
+
+        transport.dispose();
+        expect(closed).toBe(true);
     });
 });

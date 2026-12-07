@@ -43,17 +43,23 @@ export type {
 } from './GreyboxConditionPlugin';
 
 export {
+    NEURAL_IMAGE_ENVELOPE_MAGIC,
     MockStylizerTransport,
     WebSocketNeuralTransport,
+    WebRtcNeuralTransport,
 } from './transports';
 export type {
     NeuralOutputRgba,
     NeuralOutputImage,
     NeuralOutputFrame,
+    NeuralTransportDeliveryMode,
     NeuralTransport,
     MockStylizerTransportOptions,
     WebSocketLike,
     WebSocketNeuralTransportOptions,
+    RtcDataChannelLike,
+    RtcPeerConnectionLike,
+    WebRtcNeuralTransportOptions,
 } from './transports';
 
 export {
