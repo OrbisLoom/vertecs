@@ -203,10 +203,22 @@ export function bakeModelTemplate(
         SCRATCH_INV_ROOT.copy(root.matrixWorld).invert();
     }
 
+    interface PendingMesh {
+        mesh: T.Mesh;
+        relMatrix: T.Matrix4;
+        matId: number | undefined;
+    }
+
     interface GroupBucket {
         spec: BakeModelPartSpec;
-        geos: T.BufferGeometry[];
+        items: PendingMesh[];
         needsMatId: boolean;
+        includeSnormal: boolean;
+        includeSway: boolean;
+        includeUv: boolean;
+        includeUv1: boolean;
+        includeTangent: boolean;
+        includeColor: boolean;
     }
 
     const groups = new Map<string, GroupBucket>();
@@ -255,31 +267,57 @@ export function bakeModelTemplate(
         const includeColor = Boolean(spec.material.vertexColors);
 
         SCRATCH_REL.multiplyMatrices(SCRATCH_INV_ROOT, m.matrixWorld);
-        const prepared = prepareBakedGeometry(
-            m.geometry,
-            SCRATCH_REL,
-            needsMatId ? (spec.matId ?? 0) : undefined,
-            includeSnormal,
-            includeSway,
-            includeUv,
-            includeUv1,
-            includeTangent,
-            includeColor,
-        );
-        prepared.computeBoundingBox();
-        if (prepared.boundingBox) SCRATCH_BOX.union(prepared.boundingBox);
-
         let entry = groups.get(groupKey);
         if (!entry) {
-            entry = { spec, geos: [], needsMatId };
+            entry = {
+                spec,
+                items: [],
+                needsMatId,
+                includeSnormal,
+                includeSway,
+                includeUv,
+                includeUv1,
+                includeTangent,
+                includeColor,
+            };
             groups.set(groupKey, entry);
+        } else {
+            // Harmonize optional attribute flags across all meshes in the bucket so `mergeGeometries` never drops parts!
+            entry.includeSnormal ||= includeSnormal;
+            entry.includeSway ||= includeSway;
+            entry.includeUv ||= includeUv;
+            entry.includeUv1 ||= includeUv1;
+            entry.includeTangent ||= includeTangent;
+            entry.includeColor ||= includeColor;
         }
-        entry.geos.push(prepared);
+        entry.items.push({
+            mesh: m,
+            relMatrix: SCRATCH_REL.clone(),
+            matId: needsMatId ? (spec.matId ?? 0) : undefined,
+        });
     });
 
     const parts: BatchablePart[] = [];
-    for (const { spec, geos } of groups.values()) {
-        if (geos.length === 0) continue;
+    for (const entry of groups.values()) {
+        if (entry.items.length === 0) continue;
+        const geos: T.BufferGeometry[] = [];
+        for (const item of entry.items) {
+            const prepared = prepareBakedGeometry(
+                item.mesh.geometry,
+                item.relMatrix,
+                item.matId,
+                entry.includeSnormal,
+                entry.includeSway,
+                entry.includeUv,
+                entry.includeUv1,
+                entry.includeTangent,
+                entry.includeColor,
+            );
+            prepared.computeBoundingBox();
+            if (prepared.boundingBox) SCRATCH_BOX.union(prepared.boundingBox);
+            geos.push(prepared);
+        }
+        const { spec } = entry;
         const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
         if (geos.length > 1) {
             for (const g of geos) g.dispose();

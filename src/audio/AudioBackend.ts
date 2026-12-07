@@ -99,6 +99,52 @@ export interface BackendVoice {
     stop(fadeMs: number): void;
 }
 
+// ── Procedural synth & continuous noise-loop specs ───────────────────
+
+export type SynthWaveform = 'sine' | 'triangle' | 'sawtooth' | 'square';
+export type NoiseColor = 'white' | 'pink';
+
+export interface SynthToneSpec {
+    readonly kind: 'tone';
+    readonly channel: SubChannelKey;
+    readonly waveform: SynthWaveform;
+    readonly freqStart: number;
+    readonly freqEnd?: number;
+    readonly durationSec: number;
+    readonly volume: number;
+    readonly delaySec?: number;
+    readonly attackSec?: number;
+    readonly filterLowpassHz?: number;
+}
+
+export interface SynthNoiseBurstSpec {
+    readonly kind: 'noise';
+    readonly channel: SubChannelKey;
+    readonly frequency: number;
+    readonly q?: number;
+    readonly durationSec: number;
+    readonly volume: number;
+    readonly delaySec?: number;
+    readonly noiseColor?: NoiseColor;
+}
+
+export type SynthSpec = SynthToneSpec | SynthNoiseBurstSpec;
+
+export interface NoiseLoopSpec {
+    readonly channel: SubChannelKey;
+    readonly filterType: 'lowpass' | 'bandpass' | 'highpass';
+    readonly frequency: number;
+    readonly q?: number;
+    readonly volume: number;
+    readonly noiseColor?: NoiseColor;
+    readonly lfo?: { readonly frequency: number; readonly depth: number };
+}
+
+export interface ProceduralLoopHandle {
+    setVolume(volume: number, rampMs?: number): void;
+    stop(): void;
+}
+
 // ── Backend interface ────────────────────────────────────────────────
 
 export interface AudioBackend {
@@ -139,6 +185,12 @@ export interface AudioBackend {
 
     /** Begin playing a buffered source. */
     playSource(spec: PlaySpec): BackendVoice;
+
+    /** Play a one-shot procedural oscillator tone or filtered noise burst routed into a channel. */
+    playSynth?(spec: SynthSpec): void;
+
+    /** Start a continuous filtered noise loop (e.g. wind, ocean, rain, fire bed) routed into a channel. */
+    createNoiseLoop?(spec: NoiseLoopSpec): ProceduralLoopHandle;
 
     /** Updates 3D audio listener pose (position + forward/up orientation). */
     setListenerPose?(pose: ListenerPose3D): void;

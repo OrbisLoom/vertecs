@@ -5,6 +5,9 @@ import type {
     SubChannelKey,
     Spatial3DParams,
     ListenerPose3D,
+    SynthSpec,
+    NoiseLoopSpec,
+    ProceduralLoopHandle,
 } from './AudioBackend';
 import { SUB_CHANNEL_KEYS } from './AudioBackend';
 import { ChannelManager, type DuckHandle, type DuckOptions } from './ChannelManager';
@@ -13,6 +16,9 @@ import { BgmController, type BgmOptions } from './BgmController';
 import { SCENE_POLICIES, type ChannelMode } from './ScenePolicy';
 import type { SceneState } from '../scene/Scene';
 import type { SharedState } from '../scene/SharedState';
+import { createResourceKey } from '../core/Resources';
+import { WebAudioBackend } from './WebAudioBackend';
+import { MockAudioBackend } from './MockAudioBackend';
 
 /**
  * Function signature the service uses to fetch a decoded audio buffer for a
@@ -269,6 +275,20 @@ export class AudioService {
         }
     }
 
+    /** Play a one-shot procedural oscillator tone or filtered noise burst on the given channel. */
+    playSynth(spec: SynthSpec): void {
+        if (!this.backend.isUnlocked()) return;
+        this.backend.playSynth?.(spec);
+    }
+
+    /** Create a continuous procedural noise loop (e.g. ambient ocean/rain/fire bed) on the given channel. */
+    createNoiseLoop(spec: NoiseLoopSpec): ProceduralLoopHandle {
+        return this.backend.createNoiseLoop?.(spec) ?? {
+            setVolume: () => {},
+            stop: () => {},
+        };
+    }
+
     // ── Voice introspection ───────────────────────────────────────────
 
     getVoice(id: number): VoiceHandle | null { return this.voicePool.getVoice(id); }
@@ -345,6 +365,29 @@ export class AudioService {
  * The cast to DecodedBuffer is safe because WebAudioBackend only inspects
  * `durationMs` (which AudioBuffer has via `buffer.duration * 1000`).
  */
+export const AUDIO_SERVICE = createResourceKey<AudioService>('vertecs.audio');
+
+/**
+ * Create a default `AudioService` using `WebAudioBackend` in browsers (lazy `AudioContext`
+ * on first user gesture) and `MockAudioBackend` in headless/Node environments.
+ */
+export function createDefaultAudioService(
+    opts: Partial<Omit<AudioServiceConfig, 'backend'>> & { backend?: AudioBackend; preferMock?: boolean } = {},
+): AudioService {
+    const hasWebAudio = typeof window !== 'undefined' && Boolean(
+        window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext,
+    );
+    const backend = opts.backend ?? (!opts.preferMock && hasWebAudio ? new WebAudioBackend() : new MockAudioBackend());
+    return new AudioService({
+        backend,
+        bufferProvider: opts.bufferProvider ?? (() => null),
+        shared: opts.shared,
+        voicePool: opts.voicePool,
+        sfxQueueTtlMs: opts.sfxQueueTtlMs,
+        unlockTarget: opts.unlockTarget !== undefined ? opts.unlockTarget : (hasWebAudio && !opts.preferMock ? window : null),
+    });
+}
+
 export function bufferProviderFromAssetLoader(
     assets: { hasAudio(k: string): boolean; getAudioBuffer(k: string): AudioBuffer },
 ): BufferProvider {

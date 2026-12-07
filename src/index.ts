@@ -7,6 +7,7 @@ export { defineComponent, DEFINED_COMPONENT } from './core/defineComponent';
 export type { DefinedComponentClass, ComponentInstance } from './core/defineComponent';
 export { System } from './core/System';
 export { GameLoop } from './core/GameLoop';
+export type { GameLoopOptions, GameLoopDriver, GameLoopPauseMode, GameLoopSceneManager } from './core/GameLoop';
 export { FixedTimestep } from './core/FixedTimestep';
 export type { FixedTimestepResult } from './core/FixedTimestep';
 export { SystemPhase } from './core/types';
@@ -102,16 +103,44 @@ export type { Walkable, CellCost } from './world/gridPath';
 
 // ── Input, Audio, Text, UI ──
 export { InputManager } from './input/InputManager';
+export {
+    InputLayerStack,
+    INPUT_LAYER_STACK,
+    INPUT_LAYER_PRIORITY,
+    getSharedInputLayerStack,
+    isTextInputFocused,
+    setNativeTextInputActive,
+} from './input/InputLayerStack';
+export type { InputLayerName, KeyLayerHandler } from './input/InputLayerStack';
 export type { InputSource } from './input/InputSource';
 export type { PointerSource, DragState, MouseButton } from './input/PointerSource';
 export { KeyboardSource } from './input/KeyboardSource';
 export { DOMInputSource } from './input/DOMInputSource';
 export { getCachedRect, invalidateCachedRect } from './input/viewport';
-export { AudioService, bufferProviderFromAssetLoader } from './audio/AudioService';
+export { AudioService, AUDIO_SERVICE, createDefaultAudioService, bufferProviderFromAssetLoader } from './audio/AudioService';
 export { WebAudioBackend } from './audio/WebAudioBackend';
 export { MockAudioBackend } from './audio/MockAudioBackend';
-export type { Spatial3DParams, ListenerPose3D, AudioBackend, DecodedBuffer } from './audio/AudioBackend';
+export type {
+    Spatial3DParams,
+    ListenerPose3D,
+    AudioBackend,
+    DecodedBuffer,
+    SynthSpec,
+    SynthToneSpec,
+    SynthNoiseBurstSpec,
+    NoiseLoopSpec,
+    ProceduralLoopHandle,
+} from './audio/AudioBackend';
 export { UIManager } from './ui/UIManager';
+export {
+    createUIHost,
+    createUIHostScenePlugin,
+    UI_HOST,
+    DEFAULT_UI_DESIGN_W,
+    DEFAULT_UI_DESIGN_H,
+    DEFAULT_UI_LAYERS,
+} from './ui/UIHost';
+export type { UIHost, UIHostOptions } from './ui/UIHost';
 export { buildUI, destroyUI, findUI } from './ui/builder';
 export { mountUI, patchUI } from './ui/reconcile';
 export type { MountedUI } from './ui/reconcile';

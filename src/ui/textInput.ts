@@ -5,6 +5,8 @@
  * - 宿主可在每帧或 `onChange` 回调中将 `displayText(id)` 同步到引擎 `UITextComponent`。
  */
 
+import { setNativeTextInputActive } from '../input/InputLayerStack';
+
 export interface NativeTextFieldConfig {
     id: string;
     value: string;
@@ -59,9 +61,11 @@ export class NativeTextInputController {
     focus(id: string): void {
         if (!this.fields.has(id)) return;
         if (this._focusedId === id) return;
+        const wasFocused = this._focusedId !== null;
         this._focusedId = id;
         this.caretOn = true;
         this.lastBlinkAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (!wasFocused) setNativeTextInputActive(true);
         this.attachListeners();
         this.onInvalidate?.();
     }
@@ -70,6 +74,7 @@ export class NativeTextInputController {
         if (this._focusedId === null) return;
         const prev = this.fields.get(this._focusedId);
         this._focusedId = null;
+        setNativeTextInputActive(false);
         this.detachListeners();
         prev?.onBlur?.();
         this.onInvalidate?.();

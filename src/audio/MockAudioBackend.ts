@@ -6,6 +6,9 @@ import type {
     ChannelKey,
     SubChannelKey,
     ListenerPose3D,
+    SynthSpec,
+    NoiseLoopSpec,
+    ProceduralLoopHandle,
 } from './AudioBackend';
 import { CHANNEL_KEYS } from './AudioBackend';
 
@@ -53,6 +56,8 @@ export class MockAudioBackend implements AudioBackend {
     private unlocked = true;
     private listenerPoseState: ListenerPose3D | null = null;
     private reverbState: { impulse: DecodedBuffer | null; wetGain: number } = { impulse: null, wetGain: 0 };
+    private readonly synths: Array<{ at: number; spec: SynthSpec }> = [];
+    private readonly loops = new Map<number, { id: number; spec: NoiseLoopSpec; volume: number; alive: boolean }>();
 
     constructor() {
         for (const ch of CHANNEL_KEYS) {
@@ -97,6 +102,14 @@ export class MockAudioBackend implements AudioBackend {
 
     reverb(): Readonly<{ impulse: DecodedBuffer | null; wetGain: number }> {
         return { ...this.reverbState };
+    }
+
+    playedSynths(): readonly Readonly<{ at: number; spec: SynthSpec }>[] {
+        return this.synths;
+    }
+
+    activeNoiseLoops(): readonly Readonly<{ id: number; spec: NoiseLoopSpec; volume: number }>[] {
+        return [...this.loops.values()].filter((l) => l.alive).map(({ id, spec, volume }) => ({ id, spec, volume }));
     }
 
     /** Effective channel gain after volume/mute/duck/suspend. */
@@ -201,6 +214,26 @@ export class MockAudioBackend implements AudioBackend {
         };
     }
 
+    playSynth(spec: SynthSpec): void {
+        if (!this.unlocked || this.contextSuspended) return;
+        this.synths.push({ at: this.clock, spec });
+    }
+
+    createNoiseLoop(spec: NoiseLoopSpec): ProceduralLoopHandle {
+        const id = this.nextId++;
+        const entry = { id, spec, volume: clamp01(spec.volume), alive: true };
+        this.loops.set(id, entry);
+        return {
+            setVolume: (v) => {
+                if (entry.alive) entry.volume = clamp01(v);
+            },
+            stop: () => {
+                entry.alive = false;
+                this.loops.delete(id);
+            },
+        };
+    }
+
     setListenerPose(pose: ListenerPose3D): void {
         this.listenerPoseState = { ...pose };
     }
@@ -215,6 +248,8 @@ export class MockAudioBackend implements AudioBackend {
             v.onEnded = undefined;
         }
         this.voices.clear();
+        this.loops.clear();
+        this.synths.length = 0;
     }
 
     // ── Internal ──────────────────────────────────────────────────────

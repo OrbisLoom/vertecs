@@ -6,15 +6,19 @@ import type {
     PlaySpec,
     ChannelKey,
     SubChannelKey,
+    SynthSpec,
+    NoiseLoopSpec,
+    ProceduralLoopHandle,
+    NoiseColor,
 } from './AudioBackend';
 import { CHANNEL_KEYS, SUB_CHANNEL_KEYS } from './AudioBackend';
 
 /**
  * Browser implementation of `AudioBackend`. Wraps a single AudioContext
- * (typically borrowed from `AssetLoader.getAudioContext()` so that decoded
- * AudioBuffers stay valid).
+ * (either injected from `AssetLoader` or lazily created on first user-gesture
+ * unlock so page load never triggers browser autoplay warnings).
  *
- * Gain tree (built once in `initChannels`):
+ * Gain tree (built once in `ensureContext()`):
  *
  *   masterVolume → masterDuck → ctx.destination
  *                         ▲
@@ -28,8 +32,8 @@ import { CHANNEL_KEYS, SUB_CHANNEL_KEYS } from './AudioBackend';
  */
 
 export interface WebAudioBackendConfig {
-    /** Reuse the AudioContext that AssetLoader already owns. */
-    context: AudioContext;
+    /** Optional existing AudioContext (if omitted, created lazily on first unlock). */
+    context?: AudioContext;
 }
 
 interface ChannelNodes {
@@ -39,15 +43,36 @@ interface ChannelNodes {
     duckGain: GainNode;
 }
 
+interface PendingNoiseLoop {
+    readonly spec: NoiseLoopSpec;
+    volume: number;
+    stopped: boolean;
+    gainNode: GainNode | null;
+    sourceNode: AudioBufferSourceNode | null;
+    lfoNode: OscillatorNode | null;
+}
+
 export class WebAudioBackend implements AudioBackend {
-    private readonly ctx: AudioContext;
+    private ctx: AudioContext | null;
+    private readonly ownsContext: boolean;
     private readonly nodes = new Map<ChannelKey, ChannelNodes>();
+    private readonly desiredVolume = new Map<ChannelKey, number>();
+    private readonly desiredDuck = new Map<ChannelKey, number>();
+    private readonly activeLoops = new Set<PendingNoiseLoop>();
+    private whiteNoiseBuf: AudioBuffer | null = null;
+    private pinkNoiseBuf: AudioBuffer | null = null;
     private convolver: ConvolverNode | null = null;
     private reverbGain: GainNode | null = null;
     private installed = false;
+    private disposed = false;
 
-    constructor(cfg: WebAudioBackendConfig) {
-        this.ctx = cfg.context;
+    constructor(cfg: WebAudioBackendConfig = {}) {
+        this.ctx = cfg.context ?? null;
+        this.ownsContext = !cfg.context;
+        for (const ch of CHANNEL_KEYS) {
+            this.desiredVolume.set(ch, 1);
+            this.desiredDuck.set(ch, 1);
+        }
     }
 
     // ── Backend interface ────────────────────────────────────────────
@@ -55,30 +80,60 @@ export class WebAudioBackend implements AudioBackend {
     now(): number { return performance.now(); }
 
     initChannels(): void {
+        if (this.ctx) this.installGraph(this.ctx);
+    }
+
+    private ensureContext(): AudioContext | null {
+        if (this.disposed) return null;
+        if (!this.ctx) {
+            if (typeof window === 'undefined') return null;
+            const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+            if (!AC) return null;
+            try {
+                this.ctx = new AC();
+            } catch {
+                return null;
+            }
+        }
+        this.installGraph(this.ctx);
+        return this.ctx;
+    }
+
+    private installGraph(ctx: AudioContext): void {
         if (this.installed) return;
         this.installed = true;
 
-        // Master.
-        const masterVol = this.ctx.createGain();
-        const masterDuck = this.ctx.createGain();
+        const masterVol = ctx.createGain();
+        const masterDuck = ctx.createGain();
+        masterVol.gain.value = this.desiredVolume.get('master') ?? 1;
+        masterDuck.gain.value = this.desiredDuck.get('master') ?? 1;
         masterVol.connect(masterDuck);
-        masterDuck.connect(this.ctx.destination);
+        masterDuck.connect(ctx.destination);
         this.nodes.set('master', { volumeGain: masterVol, duckGain: masterDuck });
 
-        // Sub-channels routed into masterVol (so duck on master cascades).
         for (const ch of SUB_CHANNEL_KEYS) {
-            const v = this.ctx.createGain();
-            const d = this.ctx.createGain();
+            const v = ctx.createGain();
+            const d = ctx.createGain();
+            v.gain.value = this.desiredVolume.get(ch) ?? 1;
+            d.gain.value = this.desiredDuck.get(ch) ?? 1;
             v.connect(d);
-            // Connect into masterVol — masterDuck multiplies after ours.
             d.connect(masterVol);
             this.nodes.set(ch, { volumeGain: v, duckGain: d });
+        }
+
+        // Start any continuous noise loops registered before context creation
+        for (const loop of this.activeLoops) {
+            if (!loop.stopped && !loop.sourceNode) {
+                this.startNoiseLoopOnContext(ctx, loop);
+            }
         }
     }
 
     setChannelVolume(channel: ChannelKey, volume: number): void {
+        const clamped = clamp01(volume);
+        this.desiredVolume.set(channel, clamped);
         const n = this.nodes.get(channel);
-        if (n) this.rampParam(n.volumeGain.gain, clamp01(volume), 30);
+        if (n && this.ctx) this.rampParam(n.volumeGain.gain, clamped, 30);
     }
 
     setChannelMute(_channel: ChannelKey, _muted: boolean): void {
@@ -88,21 +143,21 @@ export class WebAudioBackend implements AudioBackend {
     }
 
     setChannelDuck(channel: ChannelKey, multiplier: number, rampMs: number): void {
+        const clamped = clamp01(multiplier);
+        this.desiredDuck.set(channel, clamped);
         const n = this.nodes.get(channel);
-        if (n) this.rampParam(n.duckGain.gain, clamp01(multiplier), Math.max(0, rampMs));
+        if (n && this.ctx) this.rampParam(n.duckGain.gain, clamped, Math.max(0, rampMs));
     }
 
     suspend(): Promise<void> {
-        return this.ctx.suspend();
+        return this.ctx ? this.ctx.suspend() : Promise.resolve();
     }
 
     resume(): Promise<void> {
-        return this.ctx.resume();
+        return this.ctx ? this.ctx.resume() : Promise.resolve();
     }
 
     suspendChannel(channel: SubChannelKey): void {
-        // Per-channel suspend = duck to 0. Source nodes keep their position
-        // internally so resumeChannel() picks up where we left off.
         this.setChannelDuck(channel, 0, 30);
     }
 
@@ -111,53 +166,55 @@ export class WebAudioBackend implements AudioBackend {
     }
 
     isUnlocked(): boolean {
-        return this.ctx.state === 'running';
+        return this.ctx !== null && this.ctx.state === 'running';
     }
 
     async unlock(): Promise<boolean> {
+        const ctx = this.ensureContext();
+        if (!ctx) return false;
         try {
-            await this.ctx.resume();
-            return this.ctx.state === 'running';
+            if (ctx.state === 'suspended') {
+                await ctx.resume();
+            }
+            return ctx.state === 'running';
         } catch {
             return false;
         }
     }
 
     playSource(spec: PlaySpec): BackendVoice {
-        const channelNodes = this.nodes.get(spec.channel);
-        if (!channelNodes) {
-            // Should never happen if initChannels ran; fall back to a noop.
+        const ctx = this.ensureContext();
+        const channelNodes = ctx ? this.nodes.get(spec.channel) : undefined;
+        if (!ctx || !channelNodes) {
             return noopVoice();
         }
 
-        // The DecodedBuffer is actually an AudioBuffer in this backend
-        // (see `bufferProviderFromAssetLoader`).
         const buffer = spec.buffer as unknown as AudioBuffer;
 
-        const source = this.ctx.createBufferSource();
+        const source = ctx.createBufferSource();
         source.buffer = buffer;
         source.loop = spec.loop;
         source.playbackRate.value = spec.pitch;
 
-        const gain = this.ctx.createGain();
+        const gain = ctx.createGain();
         let outputNode: AudioNode;
         let stereoPanner: StereoPannerNode | null = null;
         let panner3d: PannerNode | null = null;
 
-        if (spec.spatial && typeof this.ctx.createPanner === 'function') {
-            panner3d = this.ctx.createPanner();
+        if (spec.spatial && typeof ctx.createPanner === 'function') {
+            panner3d = ctx.createPanner();
             panner3d.panningModel = 'HRTF';
             panner3d.distanceModel = spec.spatial.distanceModel ?? 'inverse';
             panner3d.refDistance = spec.spatial.refDistance ?? 2;
             panner3d.maxDistance = spec.spatial.maxDistance ?? 80;
             panner3d.rolloffFactor = spec.spatial.rolloffFactor ?? 1.2;
-            const t = this.ctx.currentTime;
+            const t = ctx.currentTime;
             panner3d.positionX.setValueAtTime(spec.spatial.x, t);
             panner3d.positionY.setValueAtTime(spec.spatial.y, t);
             panner3d.positionZ.setValueAtTime(spec.spatial.z, t);
             outputNode = panner3d;
         } else {
-            stereoPanner = this.ctx.createStereoPanner();
+            stereoPanner = ctx.createStereoPanner();
             stereoPanner.pan.value = clamp(spec.pan, -1, 1);
             outputNode = stereoPanner;
         }
@@ -189,7 +246,7 @@ export class WebAudioBackend implements AudioBackend {
             setVolume: (v) => this.rampParam(gain.gain, clamp01(v), 30),
             setPan:    (p) => { if (stereoPanner) this.rampParam(stereoPanner.pan, clamp(p, -1, 1), 30); },
             setPosition: (x, y, z) => {
-                if (!panner3d) return;
+                if (!panner3d || !this.ctx) return;
                 const t = this.ctx.currentTime;
                 panner3d.positionX.setValueAtTime(x, t);
                 panner3d.positionY.setValueAtTime(y, t);
@@ -197,7 +254,7 @@ export class WebAudioBackend implements AudioBackend {
             },
             stop: (fadeMs) => {
                 if (endedFired) return;
-                if (fadeMs > 0) {
+                if (fadeMs > 0 && this.ctx) {
                     this.rampParam(gain.gain, 0, fadeMs);
                     try { source.stop(this.ctx.currentTime + fadeMs / 1000); }
                     catch { /* already stopped */ }
@@ -209,9 +266,162 @@ export class WebAudioBackend implements AudioBackend {
         };
     }
 
+    playSynth(spec: SynthSpec): void {
+        const ctx = this.ctx;
+        if (!ctx || ctx.state !== 'running') return;
+        const channelNodes = this.nodes.get(spec.channel);
+        if (!channelNodes) return;
+
+        const t0 = ctx.currentTime + Math.max(0, spec.delaySec ?? 0);
+        const dur = Math.max(0.01, spec.durationSec);
+        const vol = Math.max(0.0001, clamp01(spec.volume));
+
+        if (spec.kind === 'tone') {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = spec.waveform;
+            const f0 = Math.max(20, spec.freqStart);
+            const f1 = Math.max(20, spec.freqEnd ?? spec.freqStart);
+            osc.frequency.setValueAtTime(f0, t0);
+            if (f1 !== f0) {
+                osc.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+            }
+            const atk = Math.min(dur * 0.5, Math.max(0.004, spec.attackSec ?? 0.012));
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.exponentialRampToValueAtTime(vol, t0 + atk);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+            if (spec.filterLowpassHz && spec.filterLowpassHz > 0) {
+                const flt = ctx.createBiquadFilter();
+                flt.type = 'lowpass';
+                flt.frequency.value = spec.filterLowpassHz;
+                osc.connect(g).connect(flt).connect(channelNodes.duckGain);
+            } else {
+                osc.connect(g).connect(channelNodes.duckGain);
+            }
+            osc.start(t0);
+            osc.stop(t0 + dur + 0.03);
+            return;
+        }
+
+        const buf = this.getNoiseBuffer(ctx, spec.noiseColor ?? 'pink');
+        const src = ctx.createBufferSource();
+        const flt = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        src.buffer = buf;
+        flt.type = 'bandpass';
+        flt.frequency.value = Math.max(40, spec.frequency);
+        flt.Q.value = Math.max(0.1, spec.q ?? 1.2);
+        g.gain.setValueAtTime(vol, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        src.connect(flt).connect(g).connect(channelNodes.duckGain);
+        src.start(t0);
+        src.stop(t0 + dur + 0.02);
+    }
+
+    createNoiseLoop(spec: NoiseLoopSpec): ProceduralLoopHandle {
+        const entry: PendingNoiseLoop = {
+            spec,
+            volume: clamp01(spec.volume),
+            stopped: false,
+            gainNode: null,
+            sourceNode: null,
+            lfoNode: null,
+        };
+        this.activeLoops.add(entry);
+        if (this.ctx && this.installed) {
+            this.startNoiseLoopOnContext(this.ctx, entry);
+        }
+        return {
+            setVolume: (v, rampMs = 400) => {
+                if (entry.stopped) return;
+                entry.volume = clamp01(v);
+                if (entry.gainNode && this.ctx) {
+                    const t = this.ctx.currentTime;
+                    if (rampMs <= 0) {
+                        entry.gainNode.gain.setValueAtTime(entry.volume, t);
+                    } else {
+                        entry.gainNode.gain.setTargetAtTime(entry.volume, t, rampMs / 1000);
+                    }
+                }
+            },
+            stop: () => {
+                if (entry.stopped) return;
+                entry.stopped = true;
+                this.activeLoops.delete(entry);
+                try { entry.sourceNode?.stop(); } catch { /* ignore */ }
+                try { entry.lfoNode?.stop(); } catch { /* ignore */ }
+                try { entry.sourceNode?.disconnect(); } catch { /* ignore */ }
+                try { entry.gainNode?.disconnect(); } catch { /* ignore */ }
+                entry.sourceNode = null;
+                entry.lfoNode = null;
+                entry.gainNode = null;
+            },
+        };
+    }
+
+    private startNoiseLoopOnContext(ctx: AudioContext, entry: PendingNoiseLoop): void {
+        const channelNodes = this.nodes.get(entry.spec.channel);
+        if (!channelNodes || entry.stopped) return;
+        const src = ctx.createBufferSource();
+        src.buffer = this.getNoiseBuffer(ctx, entry.spec.noiseColor ?? 'pink');
+        src.loop = true;
+
+        const flt = ctx.createBiquadFilter();
+        flt.type = entry.spec.filterType;
+        flt.frequency.value = entry.spec.frequency;
+        if (entry.spec.q !== undefined) flt.Q.value = entry.spec.q;
+
+        const gain = ctx.createGain();
+        gain.gain.value = entry.volume;
+
+        if (entry.spec.lfo) {
+            const lfo = ctx.createOscillator();
+            const lfoGain = ctx.createGain();
+            lfo.frequency.value = entry.spec.lfo.frequency;
+            lfoGain.gain.value = entry.spec.lfo.depth;
+            lfo.connect(lfoGain).connect(gain.gain);
+            lfo.start();
+            entry.lfoNode = lfo;
+        }
+
+        src.connect(flt).connect(gain).connect(channelNodes.duckGain);
+        src.start();
+        entry.sourceNode = src;
+        entry.gainNode = gain;
+    }
+
+    private getNoiseBuffer(ctx: AudioContext, color: NoiseColor): AudioBuffer {
+        if (color === 'white') {
+            if (!this.whiteNoiseBuf) {
+                const len = Math.max(1, Math.floor(ctx.sampleRate * 0.5));
+                const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+                const data = buf.getChannelData(0);
+                for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+                this.whiteNoiseBuf = buf;
+            }
+            return this.whiteNoiseBuf;
+        }
+        if (!this.pinkNoiseBuf) {
+            const len = Math.max(1, Math.floor(ctx.sampleRate * 2));
+            const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+            const data = buf.getChannelData(0);
+            let b0 = 0, b1 = 0, b2 = 0;
+            for (let i = 0; i < len; i++) {
+                const w = Math.random() * 2 - 1;
+                b0 = 0.997 * b0 + w * 0.029;
+                b1 = 0.985 * b1 + w * 0.032;
+                b2 = 0.950 * b2 + w * 0.048;
+                data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + w * 0.04) * 1.4));
+            }
+            this.pinkNoiseBuf = buf;
+        }
+        return this.pinkNoiseBuf;
+    }
+
     setListenerPose(pose: ListenerPose3D): void {
-        const l = this.ctx.listener;
-        if (!l) return;
+        const l = this.ctx?.listener;
+        if (!l || !this.ctx) return;
         const t = this.ctx.currentTime;
         if ('positionX' in l && l.positionX) {
             l.positionX.setValueAtTime(pose.x, t);
@@ -233,15 +443,16 @@ export class WebAudioBackend implements AudioBackend {
     }
 
     setReverb(impulse: DecodedBuffer | null, wetGain = 0.25): void {
-        const master = this.nodes.get('master');
-        if (!master) return;
+        const ctx = this.ctx;
+        const master = ctx ? this.nodes.get('master') : undefined;
+        if (!ctx || !master) return;
         if (!impulse) {
             if (this.reverbGain) this.rampParam(this.reverbGain.gain, 0, 40);
             return;
         }
-        if (!this.convolver && typeof this.ctx.createConvolver === 'function') {
-            this.convolver = this.ctx.createConvolver();
-            this.reverbGain = this.ctx.createGain();
+        if (!this.convolver && typeof ctx.createConvolver === 'function') {
+            this.convolver = ctx.createConvolver();
+            this.reverbGain = ctx.createGain();
             this.reverbGain.gain.value = 0;
             this.convolver.connect(this.reverbGain);
             this.reverbGain.connect(master.volumeGain);
@@ -255,6 +466,15 @@ export class WebAudioBackend implements AudioBackend {
     }
 
     dispose(): void {
+        this.disposed = true;
+        for (const loop of [...this.activeLoops]) {
+            loop.stopped = true;
+            try { loop.sourceNode?.stop(); } catch { /* ignore */ }
+            try { loop.lfoNode?.stop(); } catch { /* ignore */ }
+            try { loop.sourceNode?.disconnect(); } catch { /* ignore */ }
+            try { loop.gainNode?.disconnect(); } catch { /* ignore */ }
+        }
+        this.activeLoops.clear();
         try { this.convolver?.disconnect(); } catch { /* */ }
         try { this.reverbGain?.disconnect(); } catch { /* */ }
         this.convolver = null;
@@ -264,19 +484,21 @@ export class WebAudioBackend implements AudioBackend {
             try { n.duckGain.disconnect(); } catch { /* */ }
         }
         this.nodes.clear();
+        this.whiteNoiseBuf = null;
+        this.pinkNoiseBuf = null;
         this.installed = false;
+        if (this.ownsContext && this.ctx) {
+            void this.ctx.close().catch(() => {});
+            this.ctx = null;
+        }
     }
 
     // ── Internal ──────────────────────────────────────────────────────
 
-    /**
-     * Schedule a smooth ramp on an `AudioParam`. Cancels prior scheduled
-     * values from the current time so consecutive ramps don't accumulate.
-     */
     private rampParam(p: AudioParam, target: number, ms: number): void {
+        if (!this.ctx) return;
         const t = this.ctx.currentTime;
         p.cancelScheduledValues(t);
-        // Anchor the current value so the ramp starts from "now".
         p.setValueAtTime(p.value, t);
         if (ms <= 0) {
             p.setValueAtTime(target, t);

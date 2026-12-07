@@ -8,26 +8,19 @@ export interface GameLoopSceneManager {
     render(): void;
 }
 
-/** GameLoop 可以驱动单个 World 或 SceneManager */
+/** Custom host driver contract for multi-world / shell orchestrators driven by `GameLoop`. */
+export interface GameLoopDriver {
+    tick(dt: number, rawDt: number, now: number): void;
+}
+
+export type GameLoopPauseMode = 'freezeSimKeepRender' | 'skipAll';
+
+/** GameLoop 可以驱动单个 World、SceneManager 或自定义宿主 Driver */
 type UpdateTarget =
     | { type: 'world'; world: World }
-    | { type: 'sceneManager'; sceneManager: GameLoopSceneManager };
+    | { type: 'sceneManager'; sceneManager: GameLoopSceneManager }
+    | { type: 'driver'; driver: GameLoopDriver };
 
-/**
- * 游戏循环
- *
- * 基于 requestAnimationFrame，每帧计算 deltaTime。
- *
- * 两种模式：
- * - 单 World 模式：适用于 Sandbox 等简单场景
- * - SceneManager 模式：正式游戏，驱动场景栈 + 持久 World
- *
- * 特性：
- * - deltaTime 上限保护（防止切标签页回来后的巨大跳跃）
- * - timeScale（全局时间缩放）
- * - FPS 统计
- * - onTick 回调（Sandbox 用来执行 overlay/debug）
- */
 export interface GameLoopOptions {
     /**
      * World-mode stepping strategy:
@@ -39,8 +32,21 @@ export interface GameLoopOptions {
     maxSubSteps?: number;
     maxFrameSimMs?: number;
     maxDeltaTime?: number;
+    /** Optional frame-rate cap in FPS (`0` = uncapped). Uses 2.5ms VSync jitter tolerance. */
+    fpsCap?: number;
+    /** Behavior when `timeScale === 0` (default `'freezeSimKeepRender'`: steps with `dt = 0` so render stays alive). */
+    pauseMode?: GameLoopPauseMode;
 }
 
+/**
+ * 引擎统一游戏主循环（GameLoop）
+ *
+ * 基于 `requestAnimationFrame`，支持：
+ * - 单 World / SceneManager / 自定义宿主 Driver 三种驱动目标；
+ * - 可配置 `fpsCap`（带 2.5ms VSync 抖动容差，防止 60Hz 屏幕被误判腰斩成 30 FPS）；
+ * - `pauseMode`（`'freezeSimKeepRender'` 冻结模拟但保活渲染，或 `'skipAll'` 彻底跳过更新）；
+ * - `maxDeltaTime` 上限保护、`timeScale` 缩放、FPS 统计与无头 `stepFrame(now)` 确定性步进。
+ */
 export class GameLoop {
     /** 全局时间缩放。0=暂停，1=正常，0.5=慢动作，2=加速 */
     timeScale: number = 1;
@@ -48,8 +54,14 @@ export class GameLoop {
     /** deltaTime 上限（秒），默认 0.05（= 最低 20 FPS 等效，避免切标签页回来巨大跳跃） */
     maxDeltaTime: number = 0.05;
 
-    /** 每帧 update 后、下一帧前的回调（用于 debug overlay、pixi render 等） */
-    onTick: ((dt: number, rawDt: number) => void) | null = null;
+    /** 帧率上限（FPS，0 = 不限） */
+    fpsCap: number = 0;
+
+    /** `timeScale === 0` 时的暂停策略 */
+    pauseMode: GameLoopPauseMode = 'freezeSimKeepRender';
+
+    /** 每帧 update 后、下一帧前的回调（用于 debug overlay、监控采样等） */
+    onTick: ((dt: number, rawDt: number, now: number) => void) | null = null;
 
     private target: UpdateTarget;
     private readonly timestepMode: 'variable' | 'fixed';
@@ -58,6 +70,7 @@ export class GameLoop {
     private running = false;
     private rafId: number = 0;
     private lastTime: number = 0;
+    private lastDrawn: number = -Infinity;
 
     // ── FPS 统计 ──
     private frameCount = 0;
@@ -72,9 +85,13 @@ export class GameLoop {
     constructor(world: World, options?: GameLoopOptions);
     /** SceneManager 模式 */
     constructor(sceneManager: GameLoopSceneManager, options?: GameLoopOptions);
-    constructor(target: World | GameLoopSceneManager, options: GameLoopOptions = {}) {
+    /** 自定义宿主 Driver 模式 */
+    constructor(driver: GameLoopDriver, options?: GameLoopOptions);
+    constructor(target: World | GameLoopSceneManager | GameLoopDriver, options: GameLoopOptions = {}) {
         if ('persistentWorld' in target) {
             this.target = { type: 'sceneManager', sceneManager: target };
+        } else if ('tick' in target) {
+            this.target = { type: 'driver', driver: target };
         } else {
             this.target = { type: 'world', world: target };
         }
@@ -83,6 +100,8 @@ export class GameLoop {
             options.fixedDt !== undefined || options.maxSubSteps !== undefined || options.maxFrameSimMs !== undefined;
         this.timestepMode = options.timestep ?? (hasFixedOpt ? 'fixed' : 'variable');
         if (options.maxDeltaTime !== undefined) this.maxDeltaTime = options.maxDeltaTime;
+        if (options.fpsCap !== undefined) this.fpsCap = Math.max(0, options.fpsCap);
+        if (options.pauseMode !== undefined) this.pauseMode = options.pauseMode;
         this.fixedStep = new FixedTimestep({
             fixedDt: options.fixedDt,
             maxSubSteps: options.maxSubSteps ?? (isBrowser ? 2 : 5),
@@ -113,6 +132,7 @@ export class GameLoop {
         if (this.running) return;
         this.running = true;
         this.lastTime = performance.now();
+        this.lastDrawn = -Infinity;
         this.rafId = requestAnimationFrame(this.tick);
     }
 
@@ -130,12 +150,21 @@ export class GameLoop {
         this.timeScale = 1;
     }
 
-    private tick = (now: number): void => {
-        if (!this.running) return;
+    /**
+     * Executes a single timestamped frame (respecting `fpsCap`, `maxDeltaTime`, `timeScale`, and `pauseMode`).
+     * Returns `true` if the frame executed, or `false` if skipped by `fpsCap`.
+     */
+    stepFrame(now: number): boolean {
+        const cap = this.fpsCap;
+        if (cap > 0 && now - this.lastDrawn < 1000 / cap - 2.5) {
+            return false;
+        }
+        this.lastDrawn = now;
 
         // 计算原始 deltaTime（秒）
-        let rawDt = (now - this.lastTime) / 1000;
+        let rawDt = this.lastTime > 0 ? (now - this.lastTime) / 1000 : 0;
         this.lastTime = now;
+        if (rawDt < 0) rawDt = 0;
 
         // 上限保护
         if (rawDt > this.maxDeltaTime) {
@@ -158,26 +187,34 @@ export class GameLoop {
             this.fpsAccumulator -= 1;
         }
 
-        // 驱动更新
-        if (this.target.type === 'world') {
-            if (this.timestepMode === 'fixed') {
-                // 固定步长：sim 段按 fixedDt 跑 N 次，input/render 段每帧 1 次。
-                this.fixedStep.step(this.target.world, dt);
+        if (!(this.timeScale === 0 && this.pauseMode === 'skipAll')) {
+            if (this.target.type === 'world') {
+                if (this.timestepMode === 'fixed') {
+                    // 固定步长：sim 段按 fixedDt 跑 N 次，input/render 段每帧 1 次。
+                    this.fixedStep.step(this.target.world, dt);
+                } else {
+                    // 可变步长：每帧严格执行 1 次完整管线，无追帧尖峰。
+                    this.target.world.update(dt);
+                }
+            } else if (this.target.type === 'sceneManager') {
+                this.target.sceneManager.update(dt);
+                this.target.sceneManager.render();
             } else {
-                // 可变步长：每帧严格执行 1 次完整管线，无追帧尖峰。
-                this.target.world.update(dt);
+                this.target.driver.tick(dt, rawDt, now);
             }
-        } else {
-            this.target.sceneManager.update(dt);
-            this.target.sceneManager.render();
         }
 
         // 外部回调
         if (this.onTick) {
-            this.onTick(dt, rawDt);
+            this.onTick(dt, rawDt, now);
         }
 
-        // 下一帧
+        return true;
+    }
+
+    private tick = (now: number): void => {
+        if (!this.running) return;
         this.rafId = requestAnimationFrame(this.tick);
+        this.stepFrame(now);
     };
 }

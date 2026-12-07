@@ -39,3 +39,6 @@ export type { BakeModelPartSpec, BakeModelTemplateOptions } from './bakeModelTem
 
 export { bakeSkinnedRig } from './bakeSkinnedRig';
 export type { BakeSkinnedRigOptions, BakedSkinnedRig } from './bakeSkinnedRig';
+
+export { InstancedEffectPool } from './InstancedEffectPool';
+export type { InstancedEffectPoolOptions } from './InstancedEffectPool';

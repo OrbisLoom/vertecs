@@ -7,6 +7,13 @@ export type {
     SubChannelKey,
     Spatial3DParams,
     ListenerPose3D,
+    SynthWaveform,
+    NoiseColor,
+    SynthToneSpec,
+    SynthNoiseBurstSpec,
+    SynthSpec,
+    NoiseLoopSpec,
+    ProceduralLoopHandle,
 } from './AudioBackend';
 export { CHANNEL_KEYS, SUB_CHANNEL_KEYS } from './AudioBackend';
 
@@ -26,5 +33,5 @@ export type { Voice, VoiceHandle, SfxOptions, VoicePoolOptions } from './VoicePo
 export { BgmController } from './BgmController';
 export type { BgmOptions } from './BgmController';
 
-export { AudioService, bufferProviderFromAssetLoader } from './AudioService';
+export { AudioService, AUDIO_SERVICE, createDefaultAudioService, bufferProviderFromAssetLoader } from './AudioService';
 export type { AudioServiceConfig, BufferProvider } from './AudioService';
