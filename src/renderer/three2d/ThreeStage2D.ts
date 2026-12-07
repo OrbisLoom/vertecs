@@ -126,8 +126,12 @@ export class ThreeStage2D {
         gl.setViewport(0, 0, cssW, cssH);
 
         if (vp.clearColor) {
+            const prevAlpha = gl.getClearAlpha();
+            gl.getClearColor(this.prevClearColor);
             gl.setScissorTest(false);
+            gl.setClearColor(0x000000, 0);
             gl.clear(true, true, false);
+            gl.setClearColor(this.prevClearColor, prevAlpha);
         } else {
             gl.clearDepth();
         }

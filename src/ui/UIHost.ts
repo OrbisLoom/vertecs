@@ -382,14 +382,25 @@ export function createUIHost(world: World, container: HTMLElement, opts: UIHostO
             const W = sharedContext && gl.domElement ? (gl.domElement.width || Math.round(cw * winDpr)) : Math.round(cw * winDpr);
             const H = sharedContext && gl.domElement ? (gl.domElement.height || Math.round(ch * winDpr)) : Math.round(ch * winDpr);
             const effDpr = sharedContext ? W / cw : winDpr;
-            const baseW = H > W ? designH : designW;
-            const baseH = H > W ? designW : designH;
-            const fit = opts.standaloneCanvas && targetRenderer
-                ? winDpr * Math.max(1, Math.floor(Math.min(cw / baseW, ch / baseH)))
-                : Math.max(1, Math.floor(Math.min(W / baseW, H / baseH)));
-            const s = host.scaleOverride ? Math.max(1, Math.min(fit, Math.round(host.scaleOverride))) : fit;
-            const lw = Math.max(1, Math.floor(W / s));
-            const lh = Math.max(1, Math.floor(H / s));
+            const portrait = H > W;
+            const baseW = portrait ? designH : designW;
+            const baseH = portrait ? designW : designH;
+            const cssFit = Math.min(cw / baseW, ch / baseH);
+            const crisp = opts.crispText !== false;
+            const fit = crisp
+                ? effDpr * (portrait
+                    ? Math.max(0.85, Math.min(2.2, cssFit))
+                    : cssFit >= 1
+                        ? Math.floor(cssFit)
+                        : Math.max(0.85, cssFit))
+                : opts.standaloneCanvas && targetRenderer
+                    ? winDpr * Math.max(1, Math.floor(cssFit))
+                    : Math.max(1, Math.floor(Math.min(W / baseW, H / baseH)));
+            const s = host.scaleOverride
+                ? Math.max(0.85, Math.min(Math.max(fit, effDpr), host.scaleOverride * (crisp ? effDpr : 1)))
+                : fit;
+            const lw = Math.max(1, Math.round(W / s));
+            const lh = Math.max(1, Math.round(H / s));
 
             if (!sharedContext) {
                 if (gl.getPixelRatio() !== winDpr) gl.setPixelRatio(winDpr);
