@@ -71,6 +71,26 @@
       "types": "./dist/jsx-dev-runtime.d.ts",
       "import": "./dist/jsx-dev-runtime.js"
     },
+    "./effects": {
+      "types": "./dist/effects/index.d.ts",
+      "import": "./dist/effects.js"
+    },
+    "./camera": {
+      "types": "./dist/camera/index.d.ts",
+      "import": "./dist/camera.js"
+    },
+    "./postprocess": {
+      "types": "./dist/postprocess/index.d.ts",
+      "import": "./dist/postprocess.js"
+    },
+    "./replay": {
+      "types": "./dist/replay/index.d.ts",
+      "import": "./dist/replay.js"
+    },
+    "./storage": {
+      "types": "./dist/storage/index.d.ts",
+      "import": "./dist/storage.js"
+    },
     "./*": {
       "types": "./dist/*.d.ts",
       "import": "./src/*.ts"
