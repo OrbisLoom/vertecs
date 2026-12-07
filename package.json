@@ -91,6 +91,14 @@
       "types": "./dist/storage/index.d.ts",
       "import": "./dist/storage.js"
     },
+    "./neural": {
+      "types": "./dist/neural/index.d.ts",
+      "import": "./dist/neural.js"
+    },
+    "./neural/schema": {
+      "types": "./dist/neural/schema.d.ts",
+      "import": "./dist/neural-schema.js"
+    },
     "./*": {
       "types": "./dist/*.d.ts",
       "import": "./src/*.ts"

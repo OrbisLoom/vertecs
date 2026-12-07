@@ -20,6 +20,8 @@ export default defineConfig({
         postprocess: path.resolve(__dirname, 'src/postprocess/index.ts'),
         replay: path.resolve(__dirname, 'src/replay/index.ts'),
         storage: path.resolve(__dirname, 'src/storage/index.ts'),
+        neural: path.resolve(__dirname, 'src/neural/index.ts'),
+        'neural-schema': path.resolve(__dirname, 'src/neural/schema.ts'),
       },
       formats: ['es'],
       fileName: (_format, entryName) => `${entryName}.js`,

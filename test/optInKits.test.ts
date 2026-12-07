@@ -36,6 +36,7 @@ describe('Opt-in Kits: Zero-Pollution & Tree-Shaking Guards', () => {
             './postprocess',
             './replay',
             './storage',
+            './neural',
             'EffectComposer',
             'GTAOPass',
             'UnrealBloomPass',
@@ -48,6 +49,9 @@ describe('Opt-in Kits: Zero-Pollution & Tree-Shaking Guards', () => {
             'CommandLog',
             'LoadProgress',
             'createPersistCache',
+            'GreyboxConditionPlugin',
+            'NeuralRendererPlugin',
+            'SemanticVisual',
         ];
         for (const token of forbidden) {
             expect(rootSrc, `src/index.ts must not re-export opt-in symbol/path "${token}"`).not.toContain(token);
@@ -62,6 +66,7 @@ describe('Opt-in Kits: Zero-Pollution & Tree-Shaking Guards', () => {
             'src/storage/LoadProgress.ts',
             'src/storage/PersistCache.ts',
             'src/storage/index.ts',
+            'src/neural/schema.ts',
         ];
         for (const rel of headlessFiles) {
             const src = fs.readFileSync(path.join(VERTECS_ROOT, rel), 'utf8');
@@ -69,16 +74,18 @@ describe('Opt-in Kits: Zero-Pollution & Tree-Shaking Guards', () => {
         }
     });
 
-    it('declares explicit subpath exports for all 5 opt-in kits in package.json', () => {
+    it('declares explicit subpath exports for all opt-in kits in package.json', () => {
         const pkg = JSON.parse(fs.readFileSync(path.join(VERTECS_ROOT, 'package.json'), 'utf8')) as {
             sideEffects: boolean;
             exports: Record<string, { import?: string; types?: string }>;
         };
         expect(pkg.sideEffects).toBe(false);
-        for (const sub of ['./effects', './camera', './postprocess', './replay', './storage']) {
+        for (const sub of ['./effects', './camera', './postprocess', './replay', './storage', './neural']) {
             expect(pkg.exports[sub]?.import).toBe(`./dist/${sub.slice(2)}.js`);
             expect(pkg.exports[sub]?.types).toBe(`./dist/${sub.slice(2)}/index.d.ts`);
         }
+        expect(pkg.exports['./neural/schema']?.import).toBe('./dist/neural-schema.js');
+        expect(pkg.exports['./neural/schema']?.types).toBe('./dist/neural/schema.d.ts');
     });
 });
 
