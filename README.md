@@ -211,6 +211,16 @@ npm run check       # Run typecheck + tests
 - Security policy: [SECURITY.md](https://github.com/OrbisLoom/vertecs/blob/main/SECURITY.md)
 - Changelog: [CHANGELOG.md](https://github.com/OrbisLoom/vertecs/blob/main/CHANGELOG.md)
 
+## Star History
+
+<a href="https://www.star-history.com/#OrbisLoom/vertecs&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=OrbisLoom/vertecs&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=OrbisLoom/vertecs&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=OrbisLoom/vertecs&type=Date" />
+  </picture>
+</a>
+
 ## License
 
 [MIT](https://github.com/OrbisLoom/vertecs/blob/main/LICENSE) © 2026 zhang-dc

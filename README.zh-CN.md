@@ -211,6 +211,16 @@ npm run check       # 串联执行 typecheck 与 test
 - 安全策略：[SECURITY.md](https://github.com/OrbisLoom/vertecs/blob/main/SECURITY.md)
 - 变更日志：[CHANGELOG.md](https://github.com/OrbisLoom/vertecs/blob/main/CHANGELOG.md)
 
+## Star History
+
+<a href="https://www.star-history.com/#OrbisLoom/vertecs&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=OrbisLoom/vertecs&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=OrbisLoom/vertecs&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=OrbisLoom/vertecs&type=Date" />
+  </picture>
+</a>
+
 ## 开源协议
 
 [MIT](https://github.com/OrbisLoom/vertecs/blob/main/LICENSE) © 2026 zhang-dc
