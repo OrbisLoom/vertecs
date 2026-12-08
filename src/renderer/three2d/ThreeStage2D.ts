@@ -141,8 +141,9 @@ export class ThreeStage2D {
         const bh = Math.max(1, Math.round(vp.bufferHeight));
 
         for (const layer of sorted) {
-            const canCache = !vp.clearColor;
             const clip = layer.clipRect;
+            // 裁切/滚动层直绘到主屏（绕开 WebGLRenderTarget 与 gl.setScissor 的 dpr 差异，并省下每层全屏 RT 显存）
+            const canCache = !vp.clearColor && !clip;
             let sx = 0, sy = 0, sw = 0, sh = 0;
             if (clip) {
                 if (clip.w <= 0 || clip.h <= 0) continue;
@@ -203,17 +204,7 @@ export class ThreeStage2D {
                     gl.setScissorTest(false);
                     gl.setClearColor(0x000000, 0);
                     gl.clear(true, false, false);
-                    if (clip) {
-                        // 离屏 RT 以物理像素坐标系设 scissor（WebGLRenderTarget 不再乘 dpr）
-                        const rx = Math.max(0, Math.floor(clip.x * vp.pixelScaleX));
-                        const rw = Math.max(0, Math.ceil(clip.w * vp.pixelScaleX));
-                        const rh = Math.max(0, Math.ceil(clip.h * vp.pixelScaleY));
-                        const ry = Math.max(0, Math.floor(bh - (clip.y + clip.h) * vp.pixelScaleY));
-                        gl.setScissorTest(true);
-                        gl.setScissor(rx, ry, rw, rh);
-                    }
                     gl.render(layer.scene, this.cam);
-                    gl.setScissorTest(false);
                     gl.setClearColor(this.prevClearColor, prevAlpha);
                     gl.setRenderTarget(null);
                     gl.setViewport(0, 0, cssW, cssH);

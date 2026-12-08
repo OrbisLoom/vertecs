@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-08
+
+### Fixed
+- `ThreeStage2D`: render WebGL scissor-clipped (`overflow: 'hidden'` / `scroll`) layers directly onto the main surface instead of offscreen `WebGLRenderTarget` cache, eliminating DPR double-scaling scissor offsets on HiDPI displays and saving offscreen VRAM per scroll container.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added
