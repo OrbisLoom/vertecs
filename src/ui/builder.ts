@@ -61,7 +61,14 @@ export function buildUI(
         margin: def.margin,
         interactive: def.interactive ?? hasInteractEvents,
         blocksInput: def.blocksInput,
+        min: def.min,
         max: def.max,
+        flexGrow: def.flexGrow,
+        flexShrink: def.flexShrink,
+        alignSelf: def.alignSelf,
+        aspectRatio: def.aspectRatio,
+        overflow: def.overflow,
+        scrollbar: def.scrollbar,
         scroll: def.scroll,
         layer,
         zIndex,
@@ -95,6 +102,8 @@ export function buildUI(
             gap: def.layout?.gap,
             wrap: def.layout?.wrap,
             crossGap: def.layout?.crossGap,
+            columns: def.layout?.columns,
+            minColWidth: def.layout?.minColWidth,
         }));
     }
 
@@ -127,6 +136,8 @@ export function buildUI(
                 align: def.align,
                 runs: def.runs,
                 maxWidth: def.maxWidth,
+                maxLines: def.maxLines,
+                ellipsis: def.ellipsis,
             }));
             // TextComponent 由 UIRenderSyncSystem 填字段；实体必须先有它
             entity.addComponent(new TextComponent({
@@ -144,6 +155,7 @@ export function buildUI(
                 textureKey: def.textureKey,
                 frame: def.frame,
                 tint: def.tint,
+                fit: def.fit,
             }));
             entity.addComponent(new SpriteComponent({
                 textureKey: def.textureKey,

@@ -30,6 +30,10 @@ export class UITextComponent extends Component {
 
     /** 宽度为 hug 时的折行上限（设计像素，0 = 不折行）；宽度取最长一行。用 setMaxWidth 改 */
     maxWidth = 0;
+    /** 最大行数（0 = 不限） */
+    maxLines = 0;
+    /** 配合 maxLines 超出时末尾显示省略号 '…'（默认 true） */
+    ellipsis = true;
 
     /**
      * 内容脏标 —— text/textKey/params 变过需要重测尺寸
@@ -45,6 +49,8 @@ export class UITextComponent extends Component {
         align?: 'left' | 'center' | 'right';
         runs?: { text: string; color?: string }[];
         maxWidth?: number;
+        maxLines?: number;
+        ellipsis?: boolean;
     } = {}) {
         super();
         this.textKey = options.textKey ?? null;
@@ -54,6 +60,8 @@ export class UITextComponent extends Component {
         this.align = options.align ?? 'left';
         if (options.runs) this.setRuns(options.runs);
         this.maxWidth = options.maxWidth ?? 0;
+        this.maxLines = options.maxLines ?? 0;
+        this.ellipsis = options.ellipsis ?? true;
     }
 
     /** 改带色文字段：内容（含颜色）变了才置脏 */

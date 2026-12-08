@@ -134,9 +134,39 @@ export function patchUI(
         invalidateMeasure(w, entity.id, 'patch-margin');
     }
 
+    const nextMin = next.min ?? null;
+    if ((node.min?.w ?? undefined) !== (nextMin?.w ?? undefined) || (node.min?.h ?? undefined) !== (nextMin?.h ?? undefined)) {
+        node.min = nextMin;
+        invalidateMeasure(w, entity.id, 'patch-min');
+    }
+
     const nextMax = next.max ?? null;
     if ((node.max?.w ?? undefined) !== (nextMax?.w ?? undefined) || (node.max?.h ?? undefined) !== (nextMax?.h ?? undefined)) {
         setNodeMax(w, entity, nextMax);
+    }
+
+    if (
+        node.flexGrow !== next.flexGrow ||
+        node.flexShrink !== next.flexShrink ||
+        node.alignSelf !== next.alignSelf ||
+        node.aspectRatio !== next.aspectRatio
+    ) {
+        node.flexGrow = next.flexGrow;
+        node.flexShrink = next.flexShrink;
+        node.alignSelf = next.alignSelf;
+        node.aspectRatio = next.aspectRatio;
+        invalidateMeasure(w, entity.id, 'patch-flex-item');
+    }
+
+    const nextOverflow = next.overflow ?? 'visible';
+    if (node.overflow !== nextOverflow) {
+        node.overflow = nextOverflow;
+        invalidateLayout(w, entity.id, 'patch-overflow');
+    }
+
+    const nextScrollbar = next.scrollbar ?? true;
+    if (node.scrollbar !== nextScrollbar) {
+        node.scrollbar = nextScrollbar;
     }
 
     const nextVisible = next.visible ?? true;
@@ -203,9 +233,11 @@ export function patchUI(
         const gap = next.layout?.gap ?? 0;
         const wrap = next.layout?.wrap ?? false;
         const crossGap = next.layout?.crossGap;
+        const columns = next.layout?.columns;
+        const minColWidth = next.layout?.minColWidth;
         const layout = entity.getComponent(UILayoutComponent);
         if (!layout) {
-            entity.addComponent(new UILayoutComponent({ direction: dir, justify: just, align, gap, wrap, crossGap }));
+            entity.addComponent(new UILayoutComponent({ direction: dir, justify: just, align, gap, wrap, crossGap, columns, minColWidth }));
             invalidateMeasure(w, entity.id, 'patch-layout-add');
         } else if (
             layout.direction !== dir ||
@@ -213,7 +245,9 @@ export function patchUI(
             layout.align !== align ||
             layout.gap !== gap ||
             layout.wrap !== wrap ||
-            layout.crossGap !== crossGap
+            layout.crossGap !== crossGap ||
+            layout.columns !== columns ||
+            layout.minColWidth !== minColWidth
         ) {
             layout.direction = dir;
             layout.justify = just;
@@ -221,6 +255,8 @@ export function patchUI(
             layout.gap = gap;
             layout.wrap = wrap;
             layout.crossGap = crossGap;
+            layout.columns = columns;
+            layout.minColWidth = minColWidth;
             invalidateMeasure(w, entity.id, 'patch-layout');
         }
     }
@@ -260,6 +296,13 @@ export function patchUI(
             }
             const mw = next.maxWidth ?? 0;
             if (t.maxWidth !== mw) t.setMaxWidth(mw);
+            const ml = next.maxLines ?? 0;
+            const ell = next.ellipsis ?? true;
+            if (t.maxLines !== ml || t.ellipsis !== ell) {
+                t.maxLines = ml;
+                t.ellipsis = ell;
+                t._contentDirty = true;
+            }
             const nextAlign = next.align ?? 'left';
             if (t.align !== nextAlign) {
                 t.align = nextAlign;
@@ -282,6 +325,11 @@ export function patchUI(
             const nextTint = nImg.tint ?? 0xffffff;
             if (img.tint !== nextTint) {
                 img.tint = nextTint;
+                img._dirty = true;
+            }
+            const nextFit = nImg.fit ?? 'fill';
+            if (img.fit !== nextFit) {
+                img.fit = nextFit;
                 img._dirty = true;
             }
         }

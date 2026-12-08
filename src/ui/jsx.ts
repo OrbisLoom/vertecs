@@ -1,7 +1,8 @@
-import type { UIEdges, UISize } from '../components/UINode';
+import type { UIEdges, UISize, UIOverflow } from '../components/UINode';
 import type { FlexAlign, FlexDirection, FlexJustify } from '../components/UILayout';
 import type { Anchor } from '../components/UIAnchor';
 import type { UIEventHandler } from '../components/UIInteract';
+import type { UIImageFit } from '../components/UIImage';
 import type { DeepPartial, UIStyleRegistry } from './StyleRegistry';
 import type { UIButtonDef, UIImageDef, UINodeDef, UIPanelDef, UITextDef } from './UIDef';
 import type { BlueprintNode } from '../jsx/types';
@@ -12,7 +13,7 @@ export type UIEdgesInput =
     | readonly [number, number, number, number]
     | Partial<UIEdges>;
 
-export type UIJustifyInput = FlexJustify | 'between' | 'around';
+export type UIJustifyInput = FlexJustify | 'between' | 'around' | 'evenly';
 
 export type UIAnchorInput =
     | Anchor
@@ -44,9 +45,20 @@ export interface UIBaseJsxProps {
     alpha?: number;
     interactive?: boolean;
     blocksInput?: boolean;
+    min?: { w?: number; h?: number };
+    minW?: number;
+    minH?: number;
     max?: { w?: number; h?: number };
     maxW?: number;
     maxH?: number;
+    /** Shorthand for `{ flexGrow: flex, flexShrink: flex > 0 ? 1 : 0 }` */
+    flex?: number;
+    flexGrow?: number;
+    flexShrink?: number;
+    alignSelf?: FlexAlign;
+    aspectRatio?: number;
+    overflow?: UIOverflow;
+    scrollbar?: boolean;
     scroll?: 'x' | 'y';
     onClick?: UIEventHandler;
     onPress?: UIEventHandler;
@@ -65,6 +77,8 @@ export interface UIPanelJsxProps extends UIBaseJsxProps {
         gap?: number;
         wrap?: boolean;
         crossGap?: number;
+        columns?: number;
+        minColWidth?: number;
     };
     /** Shorthand flat layout props (merged with `layout`) */
     direction?: FlexDirection;
@@ -73,6 +87,8 @@ export interface UIPanelJsxProps extends UIBaseJsxProps {
     gap?: number;
     wrap?: boolean;
     crossGap?: number;
+    columns?: number;
+    minColWidth?: number;
     children?: UIChild;
 }
 
@@ -85,6 +101,8 @@ export interface UITextJsxProps extends UIBaseJsxProps {
     /** Shorthand theme color token (auto-wraps text into `runs: [{ text, color }]` when `runs` is omitted) */
     color?: string;
     maxWidth?: number;
+    maxLines?: number;
+    ellipsis?: boolean;
     align?: 'left' | 'center' | 'right';
     theme?: string;
     inline?: DeepPartial<UIStyleRegistry['text']>;
@@ -95,6 +113,7 @@ export interface UIImageJsxProps extends UIBaseJsxProps {
     textureKey: string;
     frame?: string;
     tint?: number;
+    fit?: UIImageFit;
     children?: never;
 }
 
@@ -146,6 +165,7 @@ export function normalizeEdges(input?: UIEdgesInput): Partial<UIEdges> | undefin
 function normalizeJustify(j?: UIJustifyInput): FlexJustify | undefined {
     if (j === 'between') return 'space-between';
     if (j === 'around') return 'space-around';
+    if (j === 'evenly') return 'space-evenly';
     return j;
 }
 
@@ -227,6 +247,14 @@ export function createUIElement(
     if (p.interactive !== undefined) base.interactive = p.interactive;
     if (p.blocksInput !== undefined) base.blocksInput = p.blocksInput;
 
+    if (p.min !== undefined || p.minW !== undefined || p.minH !== undefined) {
+        base.min = {
+            ...(p.min ?? {}),
+            ...(p.minW !== undefined ? { w: p.minW } : {}),
+            ...(p.minH !== undefined ? { h: p.minH } : {}),
+        };
+    }
+
     if (p.max !== undefined || p.maxW !== undefined || p.maxH !== undefined) {
         base.max = {
             ...(p.max ?? {}),
@@ -235,6 +263,14 @@ export function createUIElement(
         };
     }
 
+    const grow = p.flexGrow ?? p.flex;
+    if (grow !== undefined) base.flexGrow = grow;
+    const shrink = p.flexShrink ?? (p.flex !== undefined ? (p.flex > 0 ? 1 : 0) : undefined);
+    if (shrink !== undefined) base.flexShrink = shrink;
+    if (p.alignSelf !== undefined) base.alignSelf = p.alignSelf;
+    if (p.aspectRatio !== undefined) base.aspectRatio = p.aspectRatio;
+    if (p.overflow !== undefined) base.overflow = p.overflow;
+    if (p.scrollbar !== undefined) base.scrollbar = p.scrollbar;
     if (p.scroll !== undefined) base.scroll = p.scroll;
     if (p.onClick !== undefined) base.onClick = p.onClick;
     if (p.onPress !== undefined) base.onPress = p.onPress;
@@ -250,7 +286,9 @@ export function createUIElement(
             p.align !== undefined ||
             p.gap !== undefined ||
             p.wrap !== undefined ||
-            p.crossGap !== undefined;
+            p.crossGap !== undefined ||
+            p.columns !== undefined ||
+            p.minColWidth !== undefined;
         if (hasFlatLayout) {
             const layout: NonNullable<UIPanelDef['layout']> = {};
             const dir = p.direction ?? p.layout?.direction ?? (tag === 'hbox' ? 'row' : tag === 'vbox' ? 'column' : undefined);
@@ -265,6 +303,10 @@ export function createUIElement(
             if (wrap !== undefined) layout.wrap = wrap;
             const crossGap = p.crossGap ?? p.layout?.crossGap;
             if (crossGap !== undefined) layout.crossGap = crossGap;
+            const columns = p.columns ?? p.layout?.columns;
+            if (columns !== undefined) layout.columns = columns;
+            const minColWidth = p.minColWidth ?? p.layout?.minColWidth;
+            if (minColWidth !== undefined) layout.minColWidth = minColWidth;
             base.layout = layout;
         }
         if (p.theme !== undefined) base.theme = p.theme;
@@ -287,6 +329,8 @@ export function createUIElement(
         if (p.params !== undefined) base.params = p.params;
         if (p.richText !== undefined) base.richText = p.richText;
         if (p.maxWidth !== undefined) base.maxWidth = p.maxWidth;
+        if (p.maxLines !== undefined) base.maxLines = p.maxLines;
+        if (p.ellipsis !== undefined) base.ellipsis = p.ellipsis;
         if (p.align !== undefined) base.align = p.align;
         if (p.theme !== undefined) base.theme = p.theme;
         if (p.inline !== undefined) base.inline = p.inline;
@@ -297,6 +341,7 @@ export function createUIElement(
         base.textureKey = p.textureKey;
         if (p.frame !== undefined) base.frame = p.frame;
         if (p.tint !== undefined) base.tint = p.tint;
+        if (p.fit !== undefined) base.fit = p.fit;
         return base as unknown as UIImageDef;
     }
 

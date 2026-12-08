@@ -124,7 +124,15 @@ export class UIMeasureSystem extends System {
                 : [{ type: 'text' as const, text, style: defaultStyle }];
 
         const measureAt = (maxWidth: number) => {
-            const options: LayoutOptions = { maxWidth, align: uiText.align, lineSpacing: 0, letterSpacing: 0, fontLineHeight: true };
+            const options: LayoutOptions = {
+                maxWidth,
+                align: uiText.align,
+                lineSpacing: 0,
+                letterSpacing: 0,
+                fontLineHeight: true,
+                maxLines: uiText.maxLines,
+                ellipsis: uiText.ellipsis,
+            };
             const rendered = entity.hasComponent(TypewriterComponent) ? null : this.measureRenderedText?.(tokens, options);
             if (rendered) return rendered;
             const layout = layoutText(tokens, this.fontManager, options);

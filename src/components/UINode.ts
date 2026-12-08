@@ -1,7 +1,9 @@
 import { Component } from '../core/Component';
 import type { EntityId } from '../core/types';
+import type { FlexAlign } from './UILayout';
 
-export type UISize = number | 'auto' | 'fill';
+export type UISize = number | 'auto' | 'fill' | `${number}%`;
+export type UIOverflow = 'visible' | 'hidden';
 
 export interface UIEdges {
     top: number;
@@ -71,8 +73,22 @@ export class UINodeComponent extends Component {
     /** UI 语义 alpha（独立于 RenderModifier） */
     alpha: number;
 
-    /** hug 尺寸上限（设计像素，含 padding）；数字声明的尺寸不受它限（doc 59 M5 F1） */
+    /** 尺寸下限（设计像素，含 padding；对 auto / fill / % 生效） */
+    min: { w?: number; h?: number } | null = null;
+    /** 尺寸上限（设计像素，含 padding；数字声明的尺寸不受它限） */
     max: { w?: number; h?: number } | null = null;
+    /** 主轴弹性增长权重（类似 CSS flex-grow） */
+    flexGrow?: number;
+    /** 主轴溢出收缩权重（类似 CSS flex-shrink） */
+    flexShrink?: number;
+    /** 单子节点交叉轴对齐覆盖（类似 CSS align-self） */
+    alignSelf?: FlexAlign;
+    /** 宽高比（width / height） */
+    aspectRatio?: number;
+    /** 通用溢出裁切（'hidden' 时无须 scroll 也启用 WebGL Scissor 裁切） */
+    overflow: UIOverflow = 'visible';
+    /** 滚动容器是否显示内置滚动条指示器（默认 true） */
+    scrollbar: boolean = true;
     /** 滚动容器：沿这条轴内容可超出视口（自己的内框），按 scrollX / scrollY 平移、超出部分裁掉 */
     scroll: 'x' | 'y' | null = null;
     scrollX = 0;
@@ -126,7 +142,14 @@ export class UINodeComponent extends Component {
         zIndex?: number;
         visible?: boolean;
         alpha?: number;
+        min?: { w?: number; h?: number };
         max?: { w?: number; h?: number };
+        flexGrow?: number;
+        flexShrink?: number;
+        alignSelf?: FlexAlign;
+        aspectRatio?: number;
+        overflow?: UIOverflow;
+        scrollbar?: boolean;
         scroll?: 'x' | 'y';
     } = {}) {
         super();
@@ -141,7 +164,14 @@ export class UINodeComponent extends Component {
         this.zIndex = options.zIndex ?? 0;
         this.visible = options.visible ?? true;
         this.alpha = options.alpha ?? 1;
+        this.min = options.min ?? null;
         this.max = options.max ?? null;
+        this.flexGrow = options.flexGrow;
+        this.flexShrink = options.flexShrink;
+        this.alignSelf = options.alignSelf;
+        this.aspectRatio = options.aspectRatio;
+        this.overflow = options.overflow ?? 'visible';
+        this.scrollbar = options.scrollbar ?? true;
         this.scroll = options.scroll ?? null;
         if (this.scroll && this.blocksInput === undefined) this.blocksInput = true;   // 滚动区整块接住指针（拖动 / 滚轮）
     }

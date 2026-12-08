@@ -21,6 +21,10 @@ export class TextComponent extends Component {
     color: number;
     /** 最大宽度（0=不换行） */
     maxWidth: number;
+    /** 最大行数（0=不限） */
+    maxLines: number = 0;
+    /** 超出 maxLines 时末尾显示省略号（默认 true） */
+    ellipsis: boolean = true;
     /** 对齐 */
     align: 'left' | 'center' | 'right';
     /** 额外行距 */

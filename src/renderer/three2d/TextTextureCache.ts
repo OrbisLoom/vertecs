@@ -12,6 +12,8 @@ export interface CrispTextSpec {
     align: 'left' | 'center' | 'right';
     lineHeight: number;
     lineSpacing: number;
+    maxLines?: number;
+    ellipsis?: boolean;
     serif?: boolean;
     bold?: boolean;
     shadow?: boolean;
@@ -87,7 +89,13 @@ export class TextTextureCache {
         const ctx = this.measureCtx!;
         const font = this.fontCss(spec.fontSize, spec.serif, spec.bold);
         ctx.font = font;
-        const lines = layoutCanvasLines(spec.runs, spec.maxWidth, (text) => ctx.measureText(text).width);
+        const lines = layoutCanvasLines(
+            spec.runs,
+            spec.maxWidth,
+            (text) => ctx.measureText(text).width,
+            spec.maxLines ?? 0,
+            spec.ellipsis ?? true,
+        );
         const lineHeight = Math.max(spec.fontSize, Math.ceil(spec.lineHeight));
         const lineStep = lineHeight + spec.lineSpacing;
         return {
@@ -122,7 +130,7 @@ export class TextTextureCache {
 
     private makeKey(spec: CrispTextSpec): string {
         const runsKey = spec.runs.map((r) => `${r.color.toString(16)}:${r.text}`).join('\x01');
-        return `${this.fontEpoch}|${spec.fontSize}|${spec.maxWidth}|${spec.align}|${spec.lineHeight}|${spec.lineSpacing}|${spec.serif ? 1 : 0}|${spec.bold ? 1 : 0}|${spec.shadow ? 1 : 0}|${spec.dpr.toFixed(2)}|${runsKey}`;
+        return `${this.fontEpoch}|${spec.fontSize}|${spec.maxWidth}|${spec.maxLines ?? 0}|${spec.ellipsis === false ? 0 : 1}|${spec.align}|${spec.lineHeight}|${spec.lineSpacing}|${spec.serif ? 1 : 0}|${spec.bold ? 1 : 0}|${spec.shadow ? 1 : 0}|${spec.dpr.toFixed(2)}|${runsKey}`;
     }
 
     /**

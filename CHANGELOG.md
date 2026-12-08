@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
+### Added
+- **Route A — Quasi-DOM WebGL2 UI Layout, Clipping, Scrollbar, Ellipsis & Image Fit (`ui/` · `components/` · `systems/` · `text/`)**:
+  - **Flexbox & Sizing**: weighted `flexGrow` with `max` capping, W3C `flexShrink` with `min` flooring, percentage sizing (`'50%'`, `'25%'`, etc.), `alignSelf`, `justify: 'space-evenly'`, `aspectRatio`, and dynamic-width `wrap` convergence.
+  - **Lightweight Grid**: fixed `columns` and responsive `minColWidth` auto-fit grids with `gap` / `crossGap` inside `UILayoutComponent` & UI TSX (`<hbox>` / `<vbox>` / `<panel>`).
+  - **WebGL Scissor Clipping & Built-in Scrollbar**: general `overflow: 'hidden'` scissor clipping (`UIClipSystem`) plus automatic track & thumb scrollbar sprites on scrollable containers (`scrollbar?: boolean`).
+  - **Multi-Color Text Clamping & Image Fit**: `maxLines` + `ellipsis` truncation across multi-run `CanvasTextLayout` / `TextRenderSystem`, and `fit: 'contain' | 'cover' | 'fill' | 'none'` for `UIImage`.
+  - **Top-Level UI Exports**: exported `Theme`, `UINodeDef` (`UIPanelDef`, `UITextDef`, `UIImageDef`, `UIButtonDef`), `UISize`, `UIEdges`, `UIOverflow`, and `UIImageFit` directly from `@orbisloom/vertecs`.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added

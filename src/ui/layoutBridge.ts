@@ -29,14 +29,31 @@ function hasMargin(m: UINodeComponent['margin']): boolean {
 /** 节点自身的布局属性（不含子节点、不含内容） */
 function base(e: Entity, n: UINodeComponent): LayoutNode {
     const a = e.getComponent(UIAnchorComponent), L = e.getComponent(UILayoutComponent);
+    const needKnownW = (L && (L.wrap || L.columns || L.minColWidth)) || n.aspectRatio !== undefined;
+    const knownSize = needKnownW && n.computedWidth > 0 ? { w: n.computedWidth } : undefined;
     return {
         width: size(n.width), height: size(n.height),
         padding: n.padding,
         margin: hasMargin(n.margin) ? n.margin : undefined,
         visible: n.visible,
         anchor: a ? { to: ANCHOR[a.anchor], dx: a.offsetX, dy: a.offsetY } : undefined,
-        layout: L ? { direction: L.direction, justify: L.justify, align: L.align, gap: L.gap, wrap: L.wrap || undefined, crossGap: L.crossGap } : undefined,
+        layout: L ? {
+            direction: L.direction,
+            justify: L.justify,
+            align: L.align,
+            gap: L.gap,
+            wrap: L.wrap || undefined,
+            crossGap: L.crossGap,
+            columns: L.columns,
+            minColWidth: L.minColWidth,
+        } : undefined,
+        min: n.min ?? undefined,
         max: n.max ?? undefined,
+        flexGrow: n.flexGrow,
+        flexShrink: n.flexShrink,
+        alignSelf: n.alignSelf,
+        aspectRatio: n.aspectRatio,
+        knownSize,
         scroll: n.scroll ?? undefined,
         offset: n.scroll ? { x: n.scrollX, y: n.scrollY } : undefined,
     };
@@ -44,9 +61,10 @@ function base(e: Entity, n: UINodeComponent): LayoutNode {
 
 export const isLeafContent = (e: Entity) => e.hasComponent(UITextComponent) || e.hasComponent(UIImageComponent);
 
-/** 对齐 shared/game-ui：fill 或纵向容器的 stretch 由父级分配文字宽度。 */
+/** 对齐 shared/game-ui：fill / % / flexGrow / flexShrink 或纵向容器的 stretch 由父级分配文字宽度。 */
 export function hasAllocatedTextWidth(world: World, entity: Entity, node: UINodeComponent): boolean {
-    if (node.width === 'fill') return true;
+    if (node.width === 'fill' || (typeof node.width === 'string' && node.width.endsWith('%'))) return true;
+    if ((node.flexGrow !== undefined && node.flexGrow > 0) || (node.flexShrink !== undefined && node.flexShrink > 0)) return true;
     if (entity.hasComponent(UIAnchorComponent)) return false;
     if (node.parentId === null) return node.width === 'auto';
     const parentLayout = world.getEntity(node.parentId)?.getComponent(UILayoutComponent);
@@ -104,7 +122,20 @@ export function shallowNode(world: World, e: Entity, n: UINodeComponent): Layout
         const ce = world.getEntity(cid), c = ce?.getComponent(UINodeComponent);
         if (!ce || !c) continue;
         const cb = base(ce, c);
-        out.children.push({ width: cb.width, height: cb.height, margin: cb.margin, visible: cb.visible, anchor: cb.anchor, content: { w: c._intrinsicWidth, h: c._intrinsicHeight } });
+        out.children.push({
+            width: cb.width,
+            height: cb.height,
+            margin: cb.margin,
+            visible: cb.visible,
+            anchor: cb.anchor,
+            min: cb.min,
+            max: cb.max,
+            flexGrow: cb.flexGrow,
+            flexShrink: cb.flexShrink,
+            alignSelf: cb.alignSelf,
+            aspectRatio: cb.aspectRatio,
+            content: { w: c._intrinsicWidth, h: c._intrinsicHeight },
+        });
     }
     return out;
 }

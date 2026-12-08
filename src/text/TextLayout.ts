@@ -46,6 +46,10 @@ export interface LayoutOptions {
      * 默认 false = 旧行为（本行最高字形 + lineSpacing）。
      */
     fontLineHeight?: boolean;
+    /** 最大行数（0 = 不限制）；超出截断 */
+    maxLines?: number;
+    /** 配合 maxLines 超出时末尾追加省略号（默认 true） */
+    ellipsis?: boolean;
 }
 
 // ── 排版引擎 ──
@@ -217,6 +221,10 @@ export function layoutText(
 
     // 3. 计算行 y 坐标
     let y = 0;
+    if (options.maxLines && options.maxLines > 0 && lines.length > options.maxLines) {
+        lines.length = options.maxLines;
+    }
+
     let maxLineWidth = 0;
     for (const line of lines) {
         line.y = y;

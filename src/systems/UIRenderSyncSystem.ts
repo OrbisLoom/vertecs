@@ -84,6 +84,8 @@ export class UIRenderSyncSystem extends System {
                 text.layer !== renderLayerOf(node) ||
                 text.sortOrder !== node.zIndex ||
                 text.maxWidth !== maxWidth ||
+                text.maxLines !== uiText.maxLines ||
+                text.ellipsis !== uiText.ellipsis ||
                 text.runsKey !== uiText.runsKey;
 
             if (!needsSync) { style._lastResolved = style._resolved; continue; }   // 只换了文字主题也要提交（修 N5）
@@ -97,6 +99,8 @@ export class UIRenderSyncSystem extends System {
             text.layer = renderLayerOf(node);
             text.sortOrder = node.zIndex;
             text.maxWidth = maxWidth;
+            text.maxLines = uiText.maxLines;
+            text.ellipsis = uiText.ellipsis;
             // 带色文字段：颜色 token 用主题解析（找不到退回默认色），不解析标记（E5）
             text.runs = uiText.runs ? uiText.runs.map((r) => ({ text: r.text, color: r.color ? this.colorOr(r.color) : null })) : null;
             text.runsKey = uiText.runsKey;
@@ -135,13 +139,28 @@ export class UIRenderSyncSystem extends System {
             sprite.sortOrder = node.zIndex;
             sprite.visible = node.visible && node._effectiveVisible;
 
-            // 把 UINode.computedW/H 换算成 Transform2D.scale
-            // UI 图像以 "以 UI 尺寸显示" 为核心语义，需要 sprite 缩放到 layout 大小
-            // 纹理的"自然尺寸"由 AssetLoader 找；占位纹理（1x1 WHITE）也要等比缩放到目标尺寸
+            // 把 UINode.computedW/H 换算成 Transform2D.scale（支持 fill / contain / cover 三种适配模式）
             const tex = this.assets.findTexture(uiImage.textureKey);
             if (tex && tex.width > 0 && tex.height > 0) {
-                const sx = node.computedWidth / tex.width;
-                const sy = node.computedHeight / tex.height;
+                const cw = node.computedWidth;
+                const ch = node.computedHeight;
+                let sx = cw / tex.width;
+                let sy = ch / tex.height;
+                let ax = 0;
+                let ay = 0;
+                if (uiImage.fit === 'contain' || uiImage.fit === 'cover') {
+                    const uniform = uiImage.fit === 'contain' ? Math.min(sx, sy) : Math.max(sx, sy);
+                    sx = uniform;
+                    sy = uniform;
+                    const drawW = tex.width * sx;
+                    const drawH = tex.height * sy;
+                    if (drawW > 0) ax = -((cw - drawW) * 0.5) / drawW;
+                    if (drawH > 0) ay = -((ch - drawH) * 0.5) / drawH;
+                }
+                if (sprite.anchor.x !== ax || sprite.anchor.y !== ay) {
+                    sprite.anchor.x = ax;
+                    sprite.anchor.y = ay;
+                }
                 if (transform.scale.x !== sx || transform.scale.y !== sy) {
                     transform.scale.set(sx, sy);
                     transform.worldScale.set(sx, sy);

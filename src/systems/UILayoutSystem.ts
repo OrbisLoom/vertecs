@@ -2,6 +2,7 @@ import { System } from '../core/System';
 import type { Entity } from '../core/Entity';
 import { Transform2D } from '../components/Transform2D';
 import { UINodeComponent } from '../components/UINode';
+import { UILayoutComponent } from '../components/UILayout';
 import { layoutTree, type ScrollExtent, type LayoutNode } from '../ui/layout';
 import { hasAllocatedTextWidth, treeOf } from '../ui/layoutBridge';
 import { UITextComponent } from '../components/UIText';
@@ -95,8 +96,8 @@ export class UILayoutSystem extends System {
                 n._measureDirty = true;
                 needRemeasure = true;
             }
-            // 受宽约束的纵向容器（例如 hbox 中的 width:'fill' vbox）宽度变化时，触发直系自动折行文字重测
-            if (widthChanged && !e.hasComponent(UITextComponent) && (n.width === 'fill' || typeof n.width === 'number' || n.max?.w !== undefined)) {
+            // 受宽约束的纵向容器（例如 hbox 中的 width:'fill'/'%' vbox）宽度变化时，触发直系自动折行文字重测
+            if (widthChanged && !e.hasComponent(UITextComponent) && (n.width !== 'auto' || n.max?.w !== undefined || n.flexGrow !== undefined || n.flexShrink !== undefined)) {
                 for (const cid of n.childrenIds) {
                     const ce = this.world.getEntity(cid);
                     const cn = ce?.getComponent(UINodeComponent);
@@ -106,12 +107,23 @@ export class UILayoutSystem extends System {
                     }
                 }
             }
+            // 动态宽 wrap / grid / aspectRatio 容器拿到父分配宽度后，触发同帧二次重测以收敛正确高度
+            if (widthChanged && !e.hasComponent(UITextComponent)) {
+                const layoutComp = e.getComponent(UILayoutComponent);
+                if (
+                    (layoutComp && (layoutComp.wrap || layoutComp.columns || layoutComp.minColWidth)) ||
+                    (n.aspectRatio && n.height === 'auto')
+                ) {
+                    n._measureDirty = true;
+                    needRemeasure = true;
+                }
+            }
             n.computedWidth = b.w; n.computedHeight = b.h;
             n._localX = b.x; n._localY = b.y;
             const wx = px + b.x, wy = py + b.y;
             const t = e.getComponent(Transform2D);
             if (t) { t.position.set(wx, wy); t.worldPosition.set(wx, wy); t.dirty = false; }
-            // 滚动容器：记能滚多远（偏移越界就夹回、同帧重排）；子孙的裁切框 = 自己的视口 ∩ 上层裁切
+            // 滚动容器或 overflow:'hidden' 容器：子孙裁切框 = 自己的视口 ∩ 上层裁切
             let kClip = clip, kId = clipId;
             const ext = extents.get(ln);
             if (ext) {
@@ -120,6 +132,12 @@ export class UILayoutSystem extends System {
                 if (cx !== n.scrollX || cy !== n.scrollY) { n.scrollX = cx; n.scrollY = cy; reflow = true; }
                 const p = n.padding;
                 kClip = intersect(clip, { x: wx + p.left, y: wy + p.top, w: ext.viewW, h: ext.viewH });
+                kId = e.id;
+            } else if (n.overflow === 'hidden') {
+                const p = n.padding;
+                const vw = Math.max(0, b.w - p.left - p.right);
+                const vh = Math.max(0, b.h - p.top - p.bottom);
+                kClip = intersect(clip, { x: wx + p.left, y: wy + p.top, w: vw, h: vh });
                 kId = e.id;
             }
             for (const k of ln.children ?? []) write(k, wx, wy, kClip, kId);

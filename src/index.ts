@@ -133,6 +133,10 @@ export type {
     ProceduralLoopHandle,
 } from './audio/AudioBackend';
 export { UIManager } from './ui/UIManager';
+export { Theme } from './ui/Theme';
+export type { UINodeDef, UIPanelDef, UITextDef, UIImageDef, UIButtonDef } from './ui/UIDef';
+export type { UISize, UIEdges, UIOverflow } from './components/UINode';
+export type { UIImageFit } from './components/UIImage';
 export {
     createUIHost,
     createUIHostScenePlugin,

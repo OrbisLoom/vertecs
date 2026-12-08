@@ -9,8 +9,14 @@ const IntlWithSeg = Intl as unknown as { Segmenter?: new (locales?: string, opti
 const graphemes: SegmenterLike | null = typeof IntlWithSeg.Segmenter === 'function' ? new IntlWithSeg.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const space = (text: string) => /^[ \t]+$/.test(text);
 
-/** 用实际画到 Canvas 的同一段字符串量宽，保留字偶距、颜色和显式换行。 */
-export function layoutCanvasLines(runs: readonly CanvasTextRun[], maxWidth: number, measure: (text: string) => number): CanvasTextLine[] {
+/** 用实际画到 Canvas 的同一段字符串量宽，保留字偶距、颜色、显式换行、maxLines 截断与省略号。 */
+export function layoutCanvasLines(
+    runs: readonly CanvasTextRun[],
+    maxWidth: number,
+    measure: (text: string) => number,
+    maxLines = 0,
+    ellipsis = true,
+): CanvasTextLine[] {
     const colors = runs.flatMap((run) => Array<number>(run.text.length).fill(run.color));
     // CRLF 在合并后折为一字符，颜色索引仍按原字符串位移。
     const source = runs.map((run) => run.text).join('');
@@ -55,6 +61,50 @@ export function layoutCanvasLines(runs: readonly CanvasTextRun[], maxWidth: numb
             start = split;
             while (start < units.length && space(units[start])) start++;
         }
+    }
+
+    if (maxLines > 0 && lines.length > maxLines) {
+        const kept = lines.slice(0, maxLines);
+        if (ellipsis) {
+            const lastLine = kept[kept.length - 1];
+            const ell = '…';
+            const ellW = measure(ell);
+            const fallbackColor = lastLine.spans[lastLine.spans.length - 1]?.color ?? runs[0]?.color ?? 0xffffff;
+            const flatUnits: CanvasTextRun[] = [];
+            for (const sp of lastLine.spans) {
+                const segs = graphemes ? Array.from(graphemes.segment(sp.text), (item) => item.segment) : Array.from(sp.text);
+                for (const u of segs) flatUnits.push({ text: u, color: sp.color });
+            }
+            const buildTruncated = (count: number): CanvasTextLine => {
+                const merged: CanvasTextRun[] = [];
+                for (let i = 0; i < count; i++) {
+                    const u = flatUnits[i], prev = merged[merged.length - 1];
+                    if (prev?.color === u.color) prev.text += u.text;
+                    else merged.push({ ...u });
+                }
+                const ellColor = merged[merged.length - 1]?.color ?? fallbackColor;
+                const prev = merged[merged.length - 1];
+                if (prev?.color === ellColor) prev.text += ell;
+                else merged.push({ text: ell, color: ellColor });
+                const measured = merged.map((sp) => ({ ...sp, width: measure(sp.text) }));
+                return { spans: measured, width: measured.reduce((sum, sp) => sum + sp.width, 0) };
+            };
+            let take = flatUnits.length;
+            if (maxWidth > 0) {
+                while (take > 0) {
+                    const cand = buildTruncated(take);
+                    if (cand.width <= maxWidth) {
+                        kept[kept.length - 1] = cand;
+                        return kept;
+                    }
+                    take--;
+                }
+                kept[kept.length - 1] = { spans: [{ text: ell, color: fallbackColor, width: ellW }], width: ellW };
+            } else {
+                kept[kept.length - 1] = buildTruncated(take);
+            }
+        }
+        return kept;
     }
     return lines;
 }

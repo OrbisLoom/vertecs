@@ -151,6 +151,8 @@ export class TextRenderSystem extends System {
             lineSpacing: text.lineSpacing,
             letterSpacing: text.letterSpacing,
             fontLineHeight: text.fontLineHeight,
+            maxLines: text.maxLines,
+            ellipsis: text.ellipsis,
         });
         text._dirty = false;
         return tokens;
@@ -171,6 +173,8 @@ export class TextRenderSystem extends System {
         return {
             runs, fontSize, maxWidth: options.maxWidth, lineSpacing: options.lineSpacing,
             lineHeight: font ? font.lineHeight * fontSize / font.baseSize : fontSize * 1.3,
+            maxLines: options.maxLines ?? 0,
+            ellipsis: options.ellipsis ?? true,
             serif: this.opts.isSerifFont?.(fontId, fontSize) ?? fontSize >= 18,
             bold: bold || fontSize >= 16,
         } satisfies Omit<CrispTextSpec, 'align' | 'shadow' | 'dpr'>;
