@@ -277,3 +277,40 @@ export function decodeBinaryConditionFrame(frame: Uint8Array): DecodedBinaryCond
 
     return { metadata, channels };
 }
+
+// ── Engine -> Bond -> DiT Minimal Sufficient Protocol v1 (VTNL v2, Headless) ──
+export {
+    BOND_PROTOCOL_VERSION,
+    DEFAULT_BOND_HR_RESOLUTION,
+    DEFAULT_BOND_LR_RESOLUTION,
+    renderHandlesEqual,
+    formatRenderHandle,
+    computeViewBucket,
+    BondObject,
+    BondSessionTracker,
+    BOND_SESSION,
+    encodeBondFrameV2,
+    decodeBondFrameV2,
+} from './bondProtocol';
+export type {
+    RenderHandle,
+    ViewBucket,
+    BondChannelName,
+    BondChannelEncoding,
+    BondBinaryChannel,
+    LifecycleTx,
+    PersistentMutationTx,
+    TransientVfxEvent,
+    Pose2BoxState,
+    WorkingSetItem,
+    PrototypeAssetSpec,
+    WorldAnchorSpec,
+    BondFramePacketV2,
+    DecodedBondFrameV2,
+    BondObjectData,
+    BondLifecycleState,
+    BondMutationRecord,
+    TrackedBondObject,
+    VisibleCandidateInput,
+    FlushBondFrameInput,
+} from './bondProtocol';

@@ -17,6 +17,17 @@ export {
     entityIdToHex,
     encodeBinaryConditionFrame,
     decodeBinaryConditionFrame,
+    BOND_PROTOCOL_VERSION,
+    DEFAULT_BOND_HR_RESOLUTION,
+    DEFAULT_BOND_LR_RESOLUTION,
+    renderHandlesEqual,
+    formatRenderHandle,
+    computeViewBucket,
+    BondObject,
+    BondSessionTracker,
+    BOND_SESSION,
+    encodeBondFrameV2,
+    decodeBondFrameV2,
 } from './schema';
 export type {
     GreyboxProxyShape,
@@ -29,7 +40,38 @@ export type {
     NeuralConditionMetadata,
     BinaryChannelPayload,
     DecodedBinaryConditionFrame,
+    RenderHandle,
+    ViewBucket,
+    BondChannelName,
+    BondChannelEncoding,
+    BondBinaryChannel,
+    LifecycleTx,
+    PersistentMutationTx,
+    TransientVfxEvent,
+    Pose2BoxState,
+    WorkingSetItem,
+    PrototypeAssetSpec,
+    WorldAnchorSpec,
+    BondFramePacketV2,
+    DecodedBondFrameV2,
+    BondObjectData,
+    BondLifecycleState,
+    BondMutationRecord,
+    TrackedBondObject,
+    VisibleCandidateInput,
+    FlushBondFrameInput,
 } from './schema';
+
+export {
+    BOND_CONDITION,
+    BondConditionPlugin,
+    createBondConditionPlugin,
+} from './BondConditionPlugin';
+export type {
+    BondConditionPacketV2,
+    BondConditionHandle,
+    BondConditionPluginOptions,
+} from './BondConditionPlugin';
 
 export {
     GREYBOX_CONDITION,
