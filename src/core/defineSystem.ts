@@ -1,5 +1,6 @@
 import { System } from './System';
 import type { Component } from './Component';
+import { resolveComponentKey } from './defineComponent';
 import type { Entity } from './Entity';
 import { SystemPhase, type ComponentClass, type EntityId } from './types';
 import type { World } from './World';
@@ -472,6 +473,8 @@ export interface ScheduledSystemInfo {
     readonly realm: SystemRealm;
     readonly owner: string;
     readonly enabled?: boolean;
+    readonly before?: readonly string[];
+    readonly after?: readonly string[];
     readonly access?: SystemAccess;
     readonly readPaths: readonly string[];
     readonly emitPaths: readonly string[];
@@ -494,10 +497,10 @@ export interface ParallelWave {
 }
 
 function hasComponentConflict(a: SystemAccess, b: SystemAccess): boolean {
-    const aWrite = new Set(a.write ?? []);
-    const bWrite = new Set(b.write ?? []);
-    const aRead = a.read ?? [];
-    const bRead = b.read ?? [];
+    const aWrite = new Set((a.write ?? []).map(resolveComponentKey));
+    const bWrite = new Set((b.write ?? []).map(resolveComponentKey));
+    const aRead = (a.read ?? []).map(resolveComponentKey);
+    const bRead = (b.read ?? []).map(resolveComponentKey);
 
     for (const c of aWrite) {
         if (bWrite.has(c) || bRead.includes(c)) return true;

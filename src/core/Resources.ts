@@ -10,10 +10,40 @@
  */
 export interface ResourceKey<T> {
     readonly name: string;
+    /** Optional canonical global symbol for cross-bundle shared resource identity */
+    readonly sharedId?: symbol;
     /** 只用于类型推断，运行时不存在 */
     readonly __type?: T;
 }
 
 export function createResourceKey<T>(name: string): ResourceKey<T> {
     return Object.freeze({ name }) as ResourceKey<T>;
+}
+
+const SHARED_RESOURCE_REGISTRY = Symbol.for('vertecs.sharedResourceRegistry');
+
+function getSharedResourceRegistry(): Map<symbol, ResourceKey<any>> {
+    const g = globalThis as Record<symbol, unknown>;
+    let reg = g[SHARED_RESOURCE_REGISTRY] as Map<symbol, ResourceKey<any>> | undefined;
+    if (!reg) {
+        reg = new Map<symbol, ResourceKey<any>>();
+        g[SHARED_RESOURCE_REGISTRY] = reg;
+    }
+    return reg;
+}
+
+/**
+ * Create (or retrieve) a cross-bundle canonical `ResourceKey<T>` backed by `Symbol.for`.
+ * Independently compiled plugins calling `createSharedResourceKey('economy.service')`
+ * receive the exact same token reference so they can share world-level singletons seamlessly.
+ */
+export function createSharedResourceKey<T>(name: string): ResourceKey<T> {
+    const sharedId = Symbol.for(`vertecs.resource:${name}`);
+    const reg = getSharedResourceRegistry();
+    let existing = reg.get(sharedId);
+    if (!existing) {
+        existing = Object.freeze({ name, sharedId }) as ResourceKey<T>;
+        reg.set(sharedId, existing);
+    }
+    return existing as ResourceKey<T>;
 }

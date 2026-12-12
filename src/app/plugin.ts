@@ -93,6 +93,10 @@ export interface Plugin {
     /** Plugin IDs or `'slot:<slotName>'` capabilities that must already be installed before this plugin can be used */
     readonly requires?: readonly string[];
     setup(ctx: PluginContext): void | (() => void);
+    /** Optional state serializer invoked before `game.swap()` tears down this plugin for zero-downtime state continuity. */
+    dehydrate?(ctx: PluginContext): unknown;
+    /** Optional state restorer invoked right after `setup()` during `game.swap()` with the previous plugin's snapshot. */
+    hydrate?(snapshot: unknown, ctx: PluginContext): void;
 }
 
 export interface PluginSpec {
@@ -101,6 +105,8 @@ export interface PluginSpec {
     readonly slot?: string;
     readonly requires?: readonly string[];
     setup(ctx: PluginContext): void | (() => void);
+    dehydrate?(ctx: PluginContext): unknown;
+    hydrate?(snapshot: unknown, ctx: PluginContext): void;
 }
 
 /**
@@ -125,6 +131,8 @@ export function definePlugin(
         slot: idOrSpec.slot,
         requires: idOrSpec.requires,
         setup: idOrSpec.setup,
+        ...(idOrSpec.dehydrate ? { dehydrate: idOrSpec.dehydrate } : {}),
+        ...(idOrSpec.hydrate ? { hydrate: idOrSpec.hydrate } : {}),
     };
 }
 

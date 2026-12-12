@@ -1,4 +1,9 @@
 import { Component } from './Component';
+import {
+    COMPONENT_APPLY_DEFAULTS,
+    resolveComponentKey,
+    type ComponentKey,
+} from './defineComponent';
 import { Entity } from './Entity';
 import { System } from './System';
 import { SystemPhase, type ComponentClass, type EntityId } from './types';
@@ -59,8 +64,8 @@ export class World {
     private idGen = new IdGenerator();
     private entities = new Map<EntityId, Entity>();
 
-    // ── 组件索引 ──
-    private componentIndex = new Map<ComponentClass, Component[]>();
+    // ── 组件索引（支持跨热更包 canonical Symbol 键） ──
+    private componentIndex = new Map<ComponentKey, Component[]>();
 
     // ── 系统调度 ──
     private systems: SystemEntry[] = [];
@@ -150,7 +155,29 @@ export class World {
 
     /** 查询某类型的所有组件 */
     query<T extends Component>(cls: ComponentClass<T>): T[] {
-        return (this.componentIndex.get(cls) as T[]) ?? [];
+        return (this.componentIndex.get(resolveComponentKey(cls)) as T[]) ?? [];
+    }
+
+    /**
+     * 热更组件 Schema 后为世界上已存活的该组件实例补齐新增默认字段，并同步最新原型方法。
+     * 返回被补齐的实例数量。
+     */
+    rehydrateComponent<T extends Component>(cls: ComponentClass<T>): number {
+        const list = this.componentIndex.get(resolveComponentKey(cls));
+        if (!list || list.length === 0) return 0;
+        const applyDefaults = (cls as { readonly [COMPONENT_APPLY_DEFAULTS]?: (t: Record<string, unknown>) => void })[
+            COMPONENT_APPLY_DEFAULTS
+        ];
+        for (let i = 0; i < list.length; i++) {
+            const comp = list[i];
+            if (Object.getPrototypeOf(comp) !== cls.prototype) {
+                Object.setPrototypeOf(comp, cls.prototype);
+            }
+            if (applyDefaults) {
+                applyDefaults(comp as unknown as Record<string, unknown>);
+            }
+        }
+        return list.length;
     }
 
     /**
@@ -162,7 +189,7 @@ export class World {
     queryEntities(...classes: ComponentClass[]): Entity[] {
         if (classes.length === 0) return [];
 
-        const firstList = this.componentIndex.get(classes[0]) ?? [];
+        const firstList = this.componentIndex.get(resolveComponentKey(classes[0])) ?? [];
         const result: Entity[] = [];
 
         for (const comp of firstList) {
@@ -177,18 +204,18 @@ export class World {
     // ── 组件索引（内部方法，由 Entity 调用） ──
 
     /** @internal */
-    _addToIndex(cls: ComponentClass, component: Component): void {
-        let list = this.componentIndex.get(cls);
+    _addToIndex(key: ComponentKey, component: Component): void {
+        let list = this.componentIndex.get(key);
         if (!list) {
             list = [];
-            this.componentIndex.set(cls, list);
+            this.componentIndex.set(key, list);
         }
         list.push(component);
     }
 
     /** @internal */
-    _removeFromIndex(cls: ComponentClass, component: Component): void {
-        const list = this.componentIndex.get(cls);
+    _removeFromIndex(key: ComponentKey, component: Component): void {
+        const list = this.componentIndex.get(key);
         if (list) {
             const idx = list.indexOf(component);
             if (idx !== -1) {
@@ -363,6 +390,8 @@ export class World {
                     realm: m.realm,
                     owner: entry.owner,
                     enabled: entry.enabled,
+                    before: m.before,
+                    after: m.after,
                     access: m.access,
                     readPaths: m.readPaths,
                     emitPaths: m.emitPaths,

@@ -13,4 +13,13 @@ export type {
     PluginGroupEntry,
 } from './plugin';
 export { createGame } from './createGame';
-export type { Game, CreateGameOptions, UnuseOptions, SwapPluginOptions, PluginStatusInfo } from './createGame';
+export type {
+    Game,
+    CreateGameOptions,
+    UnuseOptions,
+    SwapPluginOptions,
+    ValidateSwapOptions,
+    WriteWriteRaceIssue,
+    SwapValidationReport,
+    PluginStatusInfo,
+} from './createGame';

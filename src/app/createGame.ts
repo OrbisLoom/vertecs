@@ -1,21 +1,27 @@
 import { World } from '../core/World';
 import { System } from '../core/System';
+import { resolveComponentKey } from '../core/defineComponent';
 import { FixedTimestep, type FixedTimestepResult } from '../core/FixedTimestep';
 import { CommandBus, COMMAND_BUS, type CommandDef } from '../core/CommandBus';
 import type { EventBus, EventChannel, EventRecord } from '../core/EventBus';
 import type { Entity } from '../core/Entity';
 import type { ResourceKey } from '../core/Resources';
 import {
+    analyzeEventFlow,
     defineEffect,
     defineSystem,
     isSystemDefinition,
+    phaseLabel,
+    sortSystemsWithOrdering,
     type EffectOptions,
     type EffectRunContext,
     type EventFlowIssue,
     type ParallelWave,
+    type ScheduledSystemInfo,
     type SystemConfig,
     type SystemDefinition,
 } from '../core/defineSystem';
+import type { SystemPhase } from '../core/types';
 import {
     mountEntity,
     spawn,
@@ -65,8 +71,40 @@ export interface SwapPluginOptions {
      * during swap; ownership transfers to the replacement plugin for zero-downtime hot-swapping.
      */
     readonly transferEntities?: boolean;
+    /**
+     * When true (default: `true` if previous plugin defines `dehydrate`), extracts a snapshot from
+     * `prevPlugin.dehydrate()` and passes it to `nextPlugin.hydrate()` (and restores on rollback).
+     */
+    readonly transferState?: boolean;
     /** Allow swapping even if another active plugin hard-requires the previous plugin's exact ID. */
     readonly force?: boolean;
+}
+
+export interface ValidateSwapOptions {
+    /** When true, unordered cross-plugin write-write races and event-flow issues also set `ok = false`. */
+    readonly strict?: boolean;
+    /** Skip downstream hard-dependency checks (mirrors `swap(..., { force: true })`). */
+    readonly force?: boolean;
+}
+
+export interface WriteWriteRaceIssue {
+    readonly phase: SystemPhase;
+    readonly phaseName: string;
+    readonly component: string;
+    readonly systemA: string;
+    readonly ownerA: string;
+    readonly systemB: string;
+    readonly ownerB: string;
+    readonly message: string;
+}
+
+export interface SwapValidationReport {
+    readonly ok: boolean;
+    readonly errors: readonly string[];
+    readonly commandConflicts: readonly { readonly op: string; readonly existingOwner: string }[];
+    readonly resourceConflicts: readonly { readonly resource: string; readonly existingOwner: string }[];
+    readonly writeWriteRaces: readonly WriteWriteRaceIssue[];
+    readonly eventFlowIssues: readonly EventFlowIssue[];
 }
 
 export interface PluginStatusInfo {
@@ -96,9 +134,15 @@ export interface Game extends PluginScope {
     unuse(pluginId: string, options?: UnuseOptions): boolean;
     /**
      * Atomically hot-swap an installed plugin (matched by capability `slot` or plugin `id`) with `nextPlugin`.
-     * Automatically rolls back to the previous plugin if `nextPlugin.setup()` throws.
+     * Automatically rolls back to the previous plugin if `nextPlugin.setup()` or `hydrate()` throws.
      */
     swap(slotOrPluginId: string, nextPlugin: Plugin, options?: SwapPluginOptions): this;
+    /**
+     * Dry-run preflight gate before `swap()`: validates slot/dependency constraints, CommandBus op collisions,
+     * singleton Resource conflicts, same-phase unordered write-write races, and EventFlow inversions without
+     * mutating the live `World`.
+     */
+    validateSwap(slotOrPluginId: string, nextPlugin: Plugin, options?: ValidateSwapOptions): SwapValidationReport;
     /** Check whether a plugin ID is currently installed */
     hasPlugin(pluginId: string): boolean;
     /** Pause or resume all systems belonging to an installed plugin without destroying its entities or state */
@@ -133,6 +177,7 @@ export interface PluginScopeRecord {
 
 interface InstalledPluginRecord extends PluginScopeRecord {
     readonly plugin: Plugin;
+    ctx: PluginContext;
     enabled: boolean;
 }
 
@@ -305,6 +350,7 @@ export function createGame(options: CreateGameOptions = {}): Game {
     const rootDisposers: (() => void)[] = [];
     const rootRecord: InstalledPluginRecord = {
         plugin: { id: '__root__', setup() {} },
+        ctx: null as unknown as PluginContext,
         enabled: true,
         disposers: rootDisposers,
         spawnedEntities: [],
@@ -312,6 +358,7 @@ export function createGame(options: CreateGameOptions = {}): Game {
         providedResources: [],
     };
     const rootScope = createPluginScope(world, commands, '__root__', rootRecord);
+    rootRecord.ctx = rootScope;
 
     const installed = new Map<string, InstalledPluginRecord>();
     const slotMap = new Map<string, string>();
@@ -328,6 +375,7 @@ export function createGame(options: CreateGameOptions = {}): Game {
         plugin: Plugin,
         transferred?: { spawnedEntities: Entity[]; mountedTrees: MountedEntity[] },
         insertAt?: number,
+        hydratedState?: { hasSnapshot: boolean; snapshot: unknown },
     ): void => {
         if (installed.has(plugin.id)) {
             throw new Error(`[Vertecs] Plugin "${plugin.id}" is already installed.`);
@@ -350,6 +398,7 @@ export function createGame(options: CreateGameOptions = {}): Game {
 
         const rec: InstalledPluginRecord = {
             plugin,
+            ctx: null as unknown as PluginContext,
             enabled: true,
             disposers: [],
             spawnedEntities: transferred ? [...transferred.spawnedEntities] : [],
@@ -357,6 +406,7 @@ export function createGame(options: CreateGameOptions = {}): Game {
             providedResources: [],
         };
         const ctx = createPluginScope(world, commands, plugin.id, rec);
+        rec.ctx = ctx;
 
         // Register before setup so re-entrant `hasPlugin` / `getPluginBySlot` sees it; rollback cleanly if setup throws
         installed.set(plugin.id, rec);
@@ -369,8 +419,11 @@ export function createGame(options: CreateGameOptions = {}): Game {
         try {
             const cleanup = plugin.setup(ctx);
             if (typeof cleanup === 'function') rec.disposers.push(cleanup);
+            if (hydratedState?.hasSnapshot && typeof plugin.hydrate === 'function') {
+                plugin.hydrate(hydratedState.snapshot, ctx);
+            }
         } catch (err) {
-            // Preserve transferred entities if setup failed during a swap so the caller can restore previous plugin cleanly
+            // Preserve transferred entities if setup/hydrate failed during a swap so the caller can restore previous plugin cleanly
             teardownPlugin(plugin.id, { force: true }, Boolean(transferred));
             throw err;
         }
@@ -473,10 +526,14 @@ export function createGame(options: CreateGameOptions = {}): Game {
             }
             : undefined;
         const prevEnabled = prevRec.enabled;
+        const shouldTransferState = swapOpts?.transferState !== false && typeof prevPlugin.dehydrate === 'function';
+        const hydratedState = shouldTransferState
+            ? { hasSnapshot: true, snapshot: prevPlugin.dehydrate!(prevRec.ctx) }
+            : undefined;
 
         teardownPlugin(prevId, { force: true }, Boolean(transferred), preservedSlot);
         try {
-            installSingle(nextPlugin, transferred, prevOrderIdx);
+            installSingle(nextPlugin, transferred, prevOrderIdx, hydratedState);
             if (!prevEnabled) {
                 const nextRec = installed.get(nextPlugin.id);
                 if (nextRec) {
@@ -485,9 +542,9 @@ export function createGame(options: CreateGameOptions = {}): Game {
                 }
             }
         } catch (err) {
-            // Atomic rollback: restore previous plugin cleanly
+            // Atomic rollback: restore previous plugin cleanly (including dehydrated state)
             try {
-                installSingle(prevPlugin, transferred, prevOrderIdx);
+                installSingle(prevPlugin, transferred, prevOrderIdx, hydratedState);
                 if (!prevEnabled) {
                     const restored = installed.get(prevPlugin.id);
                     if (restored) {
@@ -500,6 +557,196 @@ export function createGame(options: CreateGameOptions = {}): Game {
             }
             throw err;
         }
+    };
+
+    const validateSwapPlugin = (
+        slotOrId: string,
+        nextPlugin: Plugin,
+        valOpts?: ValidateSwapOptions,
+    ): SwapValidationReport => {
+        const errors: string[] = [];
+        const commandConflicts: { op: string; existingOwner: string }[] = [];
+        const resourceConflicts: { resource: string; existingOwner: string }[] = [];
+        const writeWriteRaces: WriteWriteRaceIssue[] = [];
+
+        const prevId = slotMap.get(slotOrId) ?? (installed.has(slotOrId) ? slotOrId : undefined);
+        const prevRec = prevId ? installed.get(prevId) : undefined;
+        const prevPlugin = prevRec?.plugin;
+
+        // 1. Slot & dependency validation
+        if (!prevId && installed.has(nextPlugin.id)) {
+            errors.push(`Plugin "${nextPlugin.id}" is already installed.`);
+        }
+        const nextSlot = nextPlugin.slot;
+        if (nextSlot && slotMap.has(nextSlot) && slotMap.get(nextSlot) !== prevId) {
+            errors.push(`Slot "${nextSlot}" is already occupied by "${slotMap.get(nextSlot)}".`);
+        }
+        const preservedSlot = prevPlugin?.slot && prevPlugin.slot === nextSlot ? prevPlugin.slot : undefined;
+        if (prevId && !valOpts?.force) {
+            const prevSlotDep = prevPlugin?.slot ? `slot:${prevPlugin.slot}` : null;
+            const blockedBy = [...installed.values()]
+                .filter((other) => {
+                    if (other.plugin.id === prevId || !other.plugin.requires) return false;
+                    if (other.plugin.requires.includes(prevId) && nextPlugin.id !== prevId) return true;
+                    if (prevSlotDep && !preservedSlot && other.plugin.requires.includes(prevSlotDep)) return true;
+                    return false;
+                })
+                .map((other) => other.plugin.id);
+            if (blockedBy.length > 0) {
+                errors.push(`Active plugin(s) depend on "${prevId}": ${blockedBy.join(', ')}.`);
+            }
+        }
+        if (nextPlugin.requires) {
+            for (const dep of nextPlugin.requires) {
+                if (prevId && (dep === prevId || (prevPlugin?.slot && dep === `slot:${prevPlugin.slot}`))) {
+                    errors.push(`Replacement plugin "${nextPlugin.id}" cannot require the plugin being replaced ("${dep}").`);
+                } else if (!isRequirementSatisfied(dep)) {
+                    errors.push(`Plugin "${nextPlugin.id}" requires "${dep}", which is not installed.`);
+                }
+            }
+        }
+
+        // 2. Dry-run setup on an isolated shadow World / CommandBus
+        const shadowWorld = new World();
+        const shadowCommands = new CommandBus(shadowWorld);
+        shadowWorld.setResource(COMMAND_BUS, shadowCommands);
+        const shadowRec: PluginScopeRecord = {
+            disposers: [],
+            spawnedEntities: [],
+            mountedTrees: [],
+            providedResources: [],
+        };
+        const baseDryScope = createPluginScope(shadowWorld, shadowCommands, nextPlugin.id, shadowRec);
+        const dryScope: PluginContext = {
+            ...baseDryScope,
+            get: (key) => shadowWorld.getResource(key) ?? world.getResource(key),
+            getResource: (key) => shadowWorld.getResource(key) ?? world.getResource(key),
+            require: (key) => {
+                if (shadowWorld.hasResource(key)) return shadowWorld.requireResource(key);
+                return world.requireResource(key);
+            },
+            requireResource: (key) => {
+                if (shadowWorld.hasResource(key)) return shadowWorld.requireResource(key);
+                return world.requireResource(key);
+            },
+            extend: () => () => {},
+        };
+
+        try {
+            const cleanup = nextPlugin.setup(dryScope);
+            if (typeof cleanup === 'function') shadowRec.disposers.push(cleanup);
+        } catch (err) {
+            errors.push(`Dry-run setup() threw: ${err instanceof Error ? err.message : String(err)}`);
+        }
+
+        // 3. CommandBus op conflict check against other active plugins
+        const existingCmds = new Map(commands.describe().map((c) => [c.op, c.owner]));
+        for (const nextCmd of shadowCommands.describe()) {
+            const existingOwner = existingCmds.get(nextCmd.op);
+            if (existingOwner !== undefined && existingOwner !== prevId) {
+                commandConflicts.push({ op: nextCmd.op, existingOwner });
+            }
+        }
+
+        // 4. Singleton Resource conflict check against other active plugins
+        for (const { key } of shadowRec.providedResources) {
+            for (const [otherId, otherRec] of installed) {
+                if (otherId === prevId) continue;
+                if (otherRec.providedResources.some((r) => r.key === key)) {
+                    resourceConflicts.push({ resource: key.name, existingOwner: otherId });
+                }
+            }
+        }
+
+        // 5. Same-phase unordered write-write race detection & EventFlow check
+        const survivingSystems = world.inspectSystems().filter((s) => s.owner !== prevId);
+        const nextSystems = shadowWorld.inspectSystems();
+        const combinedRaw: ScheduledSystemInfo[] = [...survivingSystems, ...nextSystems];
+
+        const byPhase = new Map<SystemPhase, ScheduledSystemInfo[]>();
+        for (const s of combinedRaw) {
+            const list = byPhase.get(s.phase);
+            if (list) list.push(s);
+            else byPhase.set(s.phase, [s]);
+        }
+        const mergedSorted: ScheduledSystemInfo[] = [];
+        for (const phase of [...byPhase.keys()].sort((a, b) => a - b)) {
+            const list = byPhase.get(phase)!;
+            mergedSorted.push(
+                ...sortSystemsWithOrdering(
+                    list.map((s) => ({
+                        item: s,
+                        name: s.name,
+                        priority: s.priority,
+                        before: s.before ?? [],
+                        after: s.after ?? [],
+                    })),
+                ),
+            );
+        }
+
+        const isExplicitlyOrdered = (a: ScheduledSystemInfo, b: ScheduledSystemInfo): boolean => {
+            if (a.before?.includes(b.name) || a.after?.includes(b.name)) return true;
+            if (b.before?.includes(a.name) || b.after?.includes(a.name)) return true;
+            return false;
+        };
+
+        for (const nextSys of nextSystems) {
+            const nextWrites = nextSys.access?.write ?? [];
+            if (nextWrites.length === 0) continue;
+            const nextWriteKeys = new Map(
+                nextWrites.map((cls) => [
+                    resolveComponentKey(cls),
+                    (cls as { displayName?: string }).displayName ?? cls.name ?? 'Component',
+                ]),
+            );
+            for (const otherSys of survivingSystems) {
+                if (otherSys.phase !== nextSys.phase) continue;
+                if (otherSys.owner === nextSys.owner) continue;
+                const otherWrites = otherSys.access?.write ?? [];
+                if (otherWrites.length === 0) continue;
+                if (isExplicitlyOrdered(nextSys, otherSys)) continue;
+                for (const otherCls of otherWrites) {
+                    const key = resolveComponentKey(otherCls);
+                    const compName = nextWriteKeys.get(key);
+                    if (compName) {
+                        writeWriteRaces.push({
+                            phase: nextSys.phase,
+                            phaseName: phaseLabel(nextSys.phase),
+                            component: compName,
+                            systemA: nextSys.name,
+                            ownerA: nextSys.owner,
+                            systemB: otherSys.name,
+                            ownerB: otherSys.owner,
+                            message: `Unordered write-write race on "${compName}" in phase "${phaseLabel(nextSys.phase)}" between "${nextSys.name}" (${nextSys.owner}) and "${otherSys.name}" (${otherSys.owner}). Declare before/after to resolve.`,
+                        });
+                    }
+                }
+            }
+        }
+
+        const nextNames = new Set(nextSystems.map((s) => s.name));
+        const eventFlowIssues = analyzeEventFlow(mergedSorted).filter(
+            (issue) => nextNames.has(issue.system) || (issue.relatedSystem !== undefined && nextNames.has(issue.relatedSystem)),
+        );
+
+        // Clean up shadow disposers cleanly
+        disposePluginScope(shadowWorld, shadowCommands, nextPlugin.id, shadowRec);
+        shadowWorld.clear();
+
+        const hasHardFailure =
+            errors.length > 0 || commandConflicts.length > 0 || resourceConflicts.length > 0;
+        const hasStrictFailure =
+            Boolean(valOpts?.strict) && (writeWriteRaces.length > 0 || eventFlowIssues.length > 0);
+
+        return {
+            ok: !hasHardFailure && !hasStrictFailure,
+            errors,
+            commandConflicts,
+            resourceConflicts,
+            writeWriteRaces,
+            eventFlowIssues,
+        };
     };
 
     const game: Game = {
@@ -563,6 +810,10 @@ export function createGame(options: CreateGameOptions = {}): Game {
         swap(slotOrPluginId, nextPlugin, swapOpts) {
             swapPlugin(slotOrPluginId, nextPlugin, swapOpts);
             return game;
+        },
+
+        validateSwap(slotOrPluginId, nextPlugin, valOpts) {
+            return validateSwapPlugin(slotOrPluginId, nextPlugin, valOpts);
         },
 
         hasPlugin(pluginId) {
