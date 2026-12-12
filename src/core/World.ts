@@ -261,11 +261,14 @@ export class World {
         return this;
     }
 
-    removeSystem(system: System): this {
-        const idx = this.systems.findIndex((s) => s.system === system);
-        if (idx !== -1) {
-            this.systems[idx].system.destroy();
-            this.systems.splice(idx, 1);
+    removeSystem(target: System | string): this {
+        for (let i = this.systems.length - 1; i >= 0; i--) {
+            const match =
+                typeof target === 'string' ? this.systems[i].name === target : this.systems[i].system === target;
+            if (match) {
+                this.systems[i].system.destroy();
+                this.systems.splice(i, 1);
+            }
         }
         return this;
     }

@@ -343,4 +343,61 @@ describe('Phase C1: Vertecs Dynamic Collaboration Primitives', () => {
         expect(report.ok).toBe(false);
         expect(report.eventFlowIssues.some((i) => i.kind === 'phase-order')).toBe(true);
     });
+
+    it('auto-owns direct ctx.world.addSystem() calls inside plugin.setup() so swap() never leaks duplicate systems', () => {
+        const game = createGame();
+        let v1Ticks = 0;
+        let v2Ticks = 0;
+
+        game.use(
+            definePlugin({
+                id: 'fishing.v1',
+                slot: 'gameplay.fishing',
+                setup(ctx) {
+                    ctx.world.addSystem(
+                        defineSystem({
+                            name: 'FishingSystem',
+                            phase: SystemPhase.PRE_PHYSICS,
+                            run() {
+                                v1Ticks++;
+                            },
+                        }),
+                    );
+                },
+            }),
+        );
+
+        game.step(1 / 60);
+        expect(v1Ticks).toBe(1);
+        expect(game.world.systemCount).toBe(1);
+
+        // Hot-swap slot with v2 (also calling ctx.world.addSystem directly) -> v1 must be cleanly removed!
+        game.swap(
+            'gameplay.fishing',
+            definePlugin({
+                id: 'fishing.v2',
+                slot: 'gameplay.fishing',
+                setup(ctx) {
+                    ctx.world.addSystem(
+                        defineSystem({
+                            name: 'FishingSystem',
+                            phase: SystemPhase.PRE_PHYSICS,
+                            run() {
+                                v2Ticks++;
+                            },
+                        }),
+                    );
+                },
+            }),
+        );
+
+        expect(game.world.systemCount).toBe(1);
+        game.step(1 / 60);
+        expect(v1Ticks).toBe(1);
+        expect(v2Ticks).toBe(1);
+
+        // World.removeSystem also supports removing by string name directly
+        game.world.removeSystem('FishingSystem');
+        expect(game.world.systemCount).toBe(0);
+    });
 });

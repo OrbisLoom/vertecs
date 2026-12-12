@@ -187,9 +187,25 @@ export function createPluginScope(
     owner: string,
     record: PluginScopeRecord | null,
 ): PluginContext {
+    // Scoped world proxy ensures even direct `ctx.world.addSystem(...)` calls inside plugin.setup()
+    // are automatically stamped with this plugin's `owner` so `game.swap()` / `unuse()` never leaks stale systems!
+    const scopedWorld = new Proxy(world, {
+        get(target, prop) {
+            if (prop === 'addSystem') {
+                return (
+                    systemOrDef: System | SystemDefinition<any, any>,
+                    priority?: number,
+                    phase?: SystemPhase,
+                    explicitOwner?: string,
+                ) => target.addSystem(systemOrDef, priority, phase, explicitOwner ?? owner);
+            }
+            const val = Reflect.get(target, prop, target);
+            return typeof val === 'function' ? val.bind(target) : val;
+        },
+    });
     const scope: PluginContext = {
         pluginId: owner,
-        world,
+        world: scopedWorld,
         events: world.events,
         commands,
 
