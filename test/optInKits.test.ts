@@ -5,7 +5,7 @@ import * as T from 'three';
 import { World } from '../src/core/World';
 import { CommandBus, COMMAND_BUS } from '../src/core/CommandBus';
 import { WorldClock, WORLD_CLOCK } from '../src/time/WorldClock';
-import { SaveRegistry, SAVE, memoryStore } from '../src/runtime3d/save';
+import { SaveRegistry, SAVE, memoryStore } from '../src/save/SaveRegistry';
 import { ContactShadowPool, SpatialInstanceBatch, SEE, seeCoverage, createOcclusionDither, type ContactShadowSlot } from '../src/effects';
 import { CameraOrbitPlugin, type CameraAppliedInfo } from '../src/camera';
 import { PostProcessPlugin } from '../src/postprocess';
@@ -27,9 +27,9 @@ import { Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 const VERTECS_ROOT = path.resolve(__dirname, '..');
 
 describe('Opt-in Kits: Zero-Pollution & Tree-Shaking Guards', () => {
-    it('never leaks opt-in kits or heavy postprocessing into src/index.ts or src/core/entry.ts', () => {
+    it('never leaks opt-in kits or heavy postprocessing into src/index.ts or src/core-entry.ts', () => {
         const rootSrc = fs.readFileSync(path.join(VERTECS_ROOT, 'src/index.ts'), 'utf8');
-        const coreSrc = fs.readFileSync(path.join(VERTECS_ROOT, 'src/core/entry.ts'), 'utf8');
+        const coreSrc = fs.readFileSync(path.join(VERTECS_ROOT, 'src/core-entry.ts'), 'utf8');
         const forbidden = [
             './effects',
             './camera',

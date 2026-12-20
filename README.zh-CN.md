@@ -127,12 +127,12 @@ saves.save();
 | 模块 | 职责 |
 | --- | --- |
 | `src/core/`（`@orbisloom/vertecs/core`） | `World`、`Entity`、`Component`、`defineComponent`、`defineSystem`（DAG）、`FixedTimestep`、`CommandBus`、`Schema (S)`、`EventBus`、`SoATable` |
-| `src/app/` & `src/runtime/` | `createGame()`、`definePlugin()`、`PluginGroup`、`ExtensionPoint<F>`、`SimRunner`、`RenderBridge`、`FrameTransport` |
+| `src/app/` & `src/runtime/` | `createGame()`、`definePlugin()`、`PluginGroup`、`ExtensionPoint<F>`、`BootPreloadCoordinator`、`SimRunner`、`RenderBridge`、`FrameTransport` |
 | `src/jsx/`（`@orbisloom/vertecs/jsx-runtime`） | 零依赖 EC TSX 运行时、`component()` / `components()`（`c.*`）、`spawn`、`spawnAll`、`mountEntity` 增量更新 |
-| `src/renderer/host/` & `src/renderer/batching/` | 默认中立的 `SceneHost` 场景插件微内核、WebGL2/可选 WebGPU（`@orbisloom/vertecs/webgpu`）、`RenderPipeline`、`RenderBatchPool`、`MaterialTable`/`MaterialRegistry`、`bakeModelTemplate`、`bakeSkinnedRig`、`GpuProfile`、`AdaptiveRenderGovernor` |
-| `src/renderer/core/` & `procedural-rig/` | `RENDER_LAYERS`、`LightPool`、`ensureSmoothOutlineNormals()`、`RenderOrigin`、`WorldProfiler`、解析二骨 IK 与肢体马达 |
-| `src/renderer/three2d/` & `src/ui/` | `ThreeStage2D`、`UIManager`、UI TSX（`mountUI`/`patchUI`）、语义化 UI 树与 `UIDomBridgeSystem`、内置 Flex 排版（`ui/layout/`）、`textInput`、九宫格 |
-| `src/runtime3d/` | 版本化 `SaveRegistry`、独立 GLB / 骨骼 `RigInstance` / 风场 / 装饰物加载器（`runtime3d/loaders/`） |
+| `src/renderer/host/` & `src/renderer/batching/` | 默认中立的 `SceneHost` 场景插件微内核、WebGL2/可选 WebGPU（`@orbisloom/vertecs/webgpu`）、`RenderPipeline`、`RenderBatchPool`、`MaterialTable`/`MaterialRegistry`、`SurfaceSemanticRegistry`、`bakeModelTemplate`、`bakeSkinnedRig`、`GpuProfile`、`AdaptiveRenderGovernor` |
+| `src/renderer/core/` & `procedural-rig/` | `RENDER_LAYERS`、`LightPool`、`ensureSmoothOutlineNormals()`、`RenderOrigin`、`WorldProfiler`、解析二骨 IK、肢体马达、`SpringBoneSolver` 与 `WardrobeSystem` |
+| `src/renderer/three2d/` & `src/ui/` | `ThreeStage2D`、`UIManager`、`UIHost`、UI TSX（`mountUI`/`patchUI`）、`UIWorldAnchorComponent` / `UIWorldProjectionSystem`、语义化 UI 树与 `UIDomBridgeSystem`、内置 Flex 排版（`ui/layout/`）、`textInput`、九宫格 |
+| `src/save/` & `src/runtime3d/` | 版本化 `SaveRegistry`（`src/save/SaveRegistry.ts`）、独立 GLB / 骨骼 `RigInstance` / 风场 / 装饰物加载器（`runtime3d/loaders/`） |
 | `src/world/` | `PlanetWorld`、`ExploreMap` 探索迷雾、A* `gridPath`、`riverNetCodec` |
 | `src/input/` & `src/audio/` | 动作映射输入、手势、视口缓存；多通道 WebAudio 混音器、声道池与 BGM 控制器 |
 | `src/time/` · `src/environment/` · `src/text/` · `src/physics/` | `WorldClock`、历法季节、`ClimateEnvironment`、ODE `SoilHydrology`、BMFont/MSDF 富文本、空间哈希物理 |
@@ -148,8 +148,12 @@ saves.save();
 | `@orbisloom/vertecs/postprocess` | `three` | 懒加载 `PostProcessPlugin` / `createPostProcessPlugin()`（`GTAOPass`、`UnrealBloomPass`、`createExtraPasses()`） |
 | `@orbisloom/vertecs/replay` | **零依赖** | `CommandLog`、`installCommandLog()`、`replayLog()`、`worldDigest()` |
 | `@orbisloom/vertecs/storage` | **零依赖** | `LoadProgress`、`createPersistCache()`（IndexedDB 缓存，无头环境平滑降级） |
-| `@orbisloom/vertecs/neural/schema` | **零依赖** | `SemanticVisual`、`WORLD_STYLE`、24-bit 可逆 `EntityId` 色码、`VTNL` 二进制条件帧编解码 |
-| `@orbisloom/vertecs/neural` | `three` | `GreyboxConditionPlugin`（WebGL2 MRT / 回退）、`NeuralRendererPlugin`、`MockStylizerTransport`、`WebSocketNeuralTransport`、`WebRtcNeuralTransport` |
+| `@orbisloom/vertecs/neural/schema` | **零依赖** | `SemanticVisual`、`WORLD_STYLE`、24-bit 可逆 `EntityId` 色码、`VTNL` / `VTNL v2` Bond 二进制条件帧编解码 |
+| `@orbisloom/vertecs/neural` | `three` | `GreyboxConditionPlugin`（WebGL2 MRT / 回退）、`BondConditionPlugin`、`NeuralRendererPlugin`、`MockStylizerTransport`、`WebSocketNeuralTransport`、`WebRtcNeuralTransport` |
+| `@orbisloom/vertecs/actor` | **零依赖** | 无头 `ActorAsset`、`ActorComponent`、`ActorTimeline`、`ACTOR_SLOTS` / `ACTOR_EVENTS` 与运行时微内核插件 |
+| `@orbisloom/vertecs/actor/authoring` | **零依赖** | 可 Tree-shake 编排模块：`ActorDocument`、`ActorAuthoringSession`（`CommandBus`、原子 `actor.batch`、Undo/Redo、`lockedPaths`、`audit()`） |
+| `@orbisloom/vertecs/audio/stylized` | **零依赖** | 纯声学 `AnimaleseSynth`、`analyzePcmAudio()`、`createStylizedVoicePlugin()`、`createActionFoleyPlugin()` |
+| `@orbisloom/vertecs/devtools` | **零依赖** | DEV 专属实时伴侣与 Open Game Protocol 探针（`connectOrbisStudio`、内存态覆盖、UI/3D 实机拾取） |
 
 ## 性能基准（当前实测配置）
 
@@ -196,11 +200,12 @@ saves.save();
 
 ```bash
 npm install
+npm run check:arch  # 引擎内部严格 DAG 与无头零 Three.js 架构门禁
 npm run typecheck   # 严格 TypeScript 类型检查（含 TSX 单测）
 npm test            # 引擎独立 Vitest 单测
 npm run build       # 编译多入口 ESM 产物（dist/）与完整 .d.ts 类型声明
 npm run bench       # 核心 ECS / TSX / 事件树 / 插件热插拔性能基准
-npm run check       # 串联执行 typecheck 与 test
+npm run check       # 串联执行 check:arch、typecheck 与 test
 ```
 
 ## 参与贡献与社区规范

@@ -11,7 +11,7 @@ export default defineConfig({
     lib: {
       entry: {
         index: path.resolve(__dirname, 'src/index.ts'),
-        core: path.resolve(__dirname, 'src/core/entry.ts'),
+        core: path.resolve(__dirname, 'src/core-entry.ts'),
         webgpu: path.resolve(__dirname, 'src/renderer/host/webgpuEntry.ts'),
         'jsx-runtime': path.resolve(__dirname, 'src/jsx-runtime.ts'),
         'jsx-dev-runtime': path.resolve(__dirname, 'src/jsx-dev-runtime.ts'),
@@ -22,6 +22,10 @@ export default defineConfig({
         storage: path.resolve(__dirname, 'src/storage/index.ts'),
         neural: path.resolve(__dirname, 'src/neural/index.ts'),
         'neural-schema': path.resolve(__dirname, 'src/neural/schema.ts'),
+        actor: path.resolve(__dirname, 'src/actor/index.ts'),
+        'actor-authoring': path.resolve(__dirname, 'src/actor/authoring.ts'),
+        'audio-stylized': path.resolve(__dirname, 'src/audio/stylized/index.ts'),
+        devtools: path.resolve(__dirname, 'src/devtools/index.ts'),
       },
       formats: ['es'],
       fileName: (_format, entryName) => `${entryName}.js`,

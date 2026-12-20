@@ -127,12 +127,12 @@ saves.save();
 | Module | Responsibility |
 | --- | --- |
 | `src/core/` (`@orbisloom/vertecs/core`) | `World`, `Entity`, `Component`, `defineComponent`, `defineSystem` (DAG), `FixedTimestep`, `CommandBus`, `Schema (S)`, `EventBus`, `SoATable` |
-| `src/app/` & `src/runtime/` | `createGame()`, `definePlugin()`, `PluginGroup`, `ExtensionPoint<F>`, `SimRunner`, `RenderBridge`, `FrameTransport` |
+| `src/app/` & `src/runtime/` | `createGame()`, `definePlugin()`, `PluginGroup`, `ExtensionPoint<F>`, `BootPreloadCoordinator`, `SimRunner`, `RenderBridge`, `FrameTransport` |
 | `src/jsx/` (`@orbisloom/vertecs/jsx-runtime`) | Zero-dependency EC TSX runtime, `component()` / `components()` (`c.*`), `spawn`, `spawnAll`, keyed `mountEntity` |
-| `src/renderer/host/` & `src/renderer/batching/` | Style-agnostic `SceneHost` microkernel, WebGL2 & optional WebGPU (`@orbisloom/vertecs/webgpu`), `RenderPipeline`, `RenderBatchPool`, `MaterialTable`/`MaterialRegistry`, `bakeModelTemplate`, `bakeSkinnedRig`, `GpuProfile`, `AdaptiveRenderGovernor` |
-| `src/renderer/core/` & `procedural-rig/` | `RENDER_LAYERS`, `LightPool`, `ensureSmoothOutlineNormals()`, `RenderOrigin`, `WorldProfiler`, analytical 2-bone IK & limb motors |
-| `src/renderer/three2d/` & `src/ui/` | `ThreeStage2D`, `UIManager`, UI TSX (`mountUI`/`patchUI`), semantic UI tree & `UIDomBridgeSystem`, CSS-like layout (`ui/layout/`), `textInput`, nine-slice |
-| `src/runtime3d/` | Versioned `SaveRegistry`, standalone GLB / skeletal `RigInstance` / wind / doodad loaders (`runtime3d/loaders/`) |
+| `src/renderer/host/` & `src/renderer/batching/` | Style-agnostic `SceneHost` microkernel, WebGL2 & optional WebGPU (`@orbisloom/vertecs/webgpu`), `RenderPipeline`, `RenderBatchPool`, `MaterialTable`/`MaterialRegistry`, `SurfaceSemanticRegistry`, `bakeModelTemplate`, `bakeSkinnedRig`, `GpuProfile`, `AdaptiveRenderGovernor` |
+| `src/renderer/core/` & `procedural-rig/` | `RENDER_LAYERS`, `LightPool`, `ensureSmoothOutlineNormals()`, `RenderOrigin`, `WorldProfiler`, analytical 2-bone IK, limb motors, `SpringBoneSolver` & `WardrobeSystem` |
+| `src/renderer/three2d/` & `src/ui/` | `ThreeStage2D`, `UIManager`, `UIHost`, UI TSX (`mountUI`/`patchUI`), `UIWorldAnchorComponent` / `UIWorldProjectionSystem`, semantic UI tree & `UIDomBridgeSystem`, CSS-like layout (`ui/layout/`), `textInput`, nine-slice |
+| `src/save/` & `src/runtime3d/` | Versioned `SaveRegistry` (`src/save/SaveRegistry.ts`), standalone GLB / skeletal `RigInstance` / wind / doodad loaders (`runtime3d/loaders/`) |
 | `src/world/` | `PlanetWorld`, `ExploreMap` fog-of-war, A* `gridPath`, `riverNetCodec` |
 | `src/input/` & `src/audio/` | Action-mapped input, gestures, viewport cache; multi-channel WebAudio mixer, voice pool, BGM controller |
 | `src/time/` · `src/environment/` · `src/text/` · `src/physics/` | `WorldClock`, calendar/seasons, `ClimateEnvironment`, ODE `SoilHydrology`, BMFont/MSDF rich text, spatial-hash physics |
@@ -148,8 +148,12 @@ All optional kits live behind dedicated subpath exports (never pulled into `@orb
 | `@orbisloom/vertecs/postprocess` | `three` | Lazy `PostProcessPlugin` / `createPostProcessPlugin()` (`GTAOPass`, `UnrealBloomPass`, custom `createExtraPasses()`) |
 | `@orbisloom/vertecs/replay` | **Zero** | `CommandLog`, `installCommandLog()`, `replayLog()`, `worldDigest()` |
 | `@orbisloom/vertecs/storage` | **Zero** | `LoadProgress`, `createPersistCache()` (IndexedDB with Node.js fallback) |
-| `@orbisloom/vertecs/neural/schema` | **Zero** | `SemanticVisual`, `WORLD_STYLE`, bijective 24-bit `EntityId` color codec, `VTNL` binary wire codec |
-| `@orbisloom/vertecs/neural` | `three` | `GreyboxConditionPlugin` (MRT/fallback), `NeuralRendererPlugin`, `MockStylizerTransport`, `WebSocketNeuralTransport`, `WebRtcNeuralTransport` |
+| `@orbisloom/vertecs/neural/schema` | **Zero** | `SemanticVisual`, `WORLD_STYLE`, bijective 24-bit `EntityId` color codec, `VTNL` / `VTNL v2` Bond wire codecs |
+| `@orbisloom/vertecs/neural` | `three` | `GreyboxConditionPlugin` (MRT/fallback), `BondConditionPlugin`, `NeuralRendererPlugin`, `MockStylizerTransport`, `WebSocketNeuralTransport`, `WebRtcNeuralTransport` |
+| `@orbisloom/vertecs/actor` | **Zero** | Headless `ActorAsset`, `ActorComponent`, `ActorTimeline`, `ACTOR_SLOTS` / `ACTOR_EVENTS`, runtime microkernel plugin |
+| `@orbisloom/vertecs/actor/authoring` | **Zero** | Tree-shakeable `ActorDocument`, `ActorAuthoringSession` (`CommandBus`, atomic `actor.batch`, Undo/Redo, `lockedPaths`, `audit()`) |
+| `@orbisloom/vertecs/audio/stylized` | **Zero** | Pure-acoustic `AnimaleseSynth`, `analyzePcmAudio()`, `createStylizedVoicePlugin()`, `createActionFoleyPlugin()` |
+| `@orbisloom/vertecs/devtools` | **Zero** | DEV-only live companion & Open Game Protocol bridge (`connectOrbisStudio`, session overlays, UI/3D inspect) |
 
 ## Benchmarks
 
@@ -196,11 +200,12 @@ All optional kits live behind dedicated subpath exports (never pulled into `@orb
 
 ```bash
 npm install
+npm run check:arch  # Strict-DAG internal architecture & zero-Three.js headless gate
 npm run typecheck   # Strict TypeScript check (src + TSX tests)
 npm test            # Standalone Vitest suite
 npm run build       # Build ESM dist/ bundles + .d.ts declarations
 npm run bench       # Core ECS, TSX, EventBus & plugin benchmarks
-npm run check       # Run typecheck + tests
+npm run check       # Run check:arch + typecheck + tests
 ```
 
 ## Contributing & Community

@@ -29,11 +29,8 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Run tests
-        run: npm test
+      - name: Architecture Gate, Typecheck & Tests
+        run: npm run check
 
       - name: Build ESM & Type Declarations
         run: npm run build
