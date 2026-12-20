@@ -169,6 +169,23 @@ export class WebAudioBackend implements AudioBackend {
         return this.ctx !== null && this.ctx.state === 'running';
     }
 
+    async decodeAudioData(data: ArrayBuffer): Promise<DecodedBuffer | null> {
+        const ctx = this.ensureContext();
+        if (!ctx) return null;
+        try {
+            const decoded = await ctx.decodeAudioData(data.slice(0));
+            const out = decoded as unknown as AudioBuffer & { durationMs: number };
+            Object.defineProperty(out, 'durationMs', {
+                value: Math.round(decoded.duration * 1000),
+                configurable: true,
+                enumerable: false,
+            });
+            return out as unknown as DecodedBuffer;
+        } catch {
+            return null;
+        }
+    }
+
     async unlock(): Promise<boolean> {
         const ctx = this.ensureContext();
         if (!ctx) return false;
@@ -194,7 +211,27 @@ export class WebAudioBackend implements AudioBackend {
         const source = ctx.createBufferSource();
         source.buffer = buffer;
         source.loop = spec.loop;
-        source.playbackRate.value = spec.pitch;
+        const startRate = Math.max(0, Math.min(4, spec.pitch));
+        source.playbackRate.setValueAtTime(startRate, ctx.currentTime);
+        if (spec.detuneCents !== undefined && spec.detuneCents !== 0 && source.detune) {
+            source.detune.setValueAtTime(clamp(spec.detuneCents, -2400, 2400), ctx.currentTime);
+        }
+        if (spec.playbackRateEnd !== undefined && spec.playbackRateEnd !== startRate && startRate > 0) {
+            const endRate = Math.max(0.15, Math.min(4, spec.playbackRateEnd));
+            const glideSec = Math.max(0.02, spec.playbackRateGlideSec ?? 0.35);
+            source.playbackRate.exponentialRampToValueAtTime(endRate, ctx.currentTime + glideSec);
+        }
+
+        let voiceChainHead: AudioNode = source;
+        let lpFilter: BiquadFilterNode | null = null;
+        if (spec.filterLowpassHz !== undefined && spec.filterLowpassHz > 0) {
+            lpFilter = ctx.createBiquadFilter();
+            lpFilter.type = 'lowpass';
+            lpFilter.frequency.setValueAtTime(Math.max(120, spec.filterLowpassHz), ctx.currentTime);
+            lpFilter.Q.value = 0.7;
+            voiceChainHead.connect(lpFilter);
+            voiceChainHead = lpFilter;
+        }
 
         const gain = ctx.createGain();
         let outputNode: AudioNode;
@@ -219,7 +256,7 @@ export class WebAudioBackend implements AudioBackend {
             outputNode = stereoPanner;
         }
 
-        source.connect(gain);
+        voiceChainHead.connect(gain);
         gain.connect(outputNode);
         outputNode.connect(channelNodes.duckGain);
 
@@ -236,11 +273,23 @@ export class WebAudioBackend implements AudioBackend {
         const fireEnded = (): void => {
             if (endedFired) return;
             endedFired = true;
-            try { source.disconnect(); gain.disconnect(); outputNode.disconnect(); } catch { /* already gone */ }
+            try {
+                source.disconnect();
+                lpFilter?.disconnect();
+                gain.disconnect();
+                outputNode.disconnect();
+            } catch { /* already gone */ }
             spec.onEnded?.();
         };
         source.onended = fireEnded;
-        source.start();
+        const offsetSec = spec.offsetSec !== undefined ? Math.max(0, spec.offsetSec) : 0;
+        if (!spec.loop && spec.durationSec !== undefined && spec.durationSec > 0) {
+            source.start(0, offsetSec, spec.durationSec);
+        } else if (offsetSec > 0) {
+            source.start(0, offsetSec);
+        } else {
+            source.start();
+        }
 
         return {
             setVolume: (v) => this.rampParam(gain.gain, clamp01(v), 30),
@@ -251,6 +300,12 @@ export class WebAudioBackend implements AudioBackend {
                 panner3d.positionX.setValueAtTime(x, t);
                 panner3d.positionY.setValueAtTime(y, t);
                 panner3d.positionZ.setValueAtTime(z, t);
+            },
+            setPlaybackRate: (r) => {
+                if (endedFired || !this.ctx) return;
+                const t = this.ctx.currentTime;
+                source.playbackRate.cancelScheduledValues(t);
+                source.playbackRate.setValueAtTime(Math.max(0, Math.min(4, r)), t);
             },
             stop: (fadeMs) => {
                 if (endedFired) return;
@@ -276,6 +331,27 @@ export class WebAudioBackend implements AudioBackend {
         const dur = Math.max(0.01, spec.durationSec);
         const vol = Math.max(0.0001, clamp01(spec.volume));
 
+        // Optional spatial / pan output wrapper connected to channel duckGain
+        let dest: AudioNode = channelNodes.duckGain;
+        if (spec.spatial && typeof ctx.createPanner === 'function') {
+            const panner3d = ctx.createPanner();
+            panner3d.panningModel = 'HRTF';
+            panner3d.distanceModel = spec.spatial.distanceModel ?? 'inverse';
+            panner3d.refDistance = spec.spatial.refDistance ?? 2;
+            panner3d.maxDistance = spec.spatial.maxDistance ?? 80;
+            panner3d.rolloffFactor = spec.spatial.rolloffFactor ?? 1.2;
+            panner3d.positionX.setValueAtTime(spec.spatial.x, t0);
+            panner3d.positionY.setValueAtTime(spec.spatial.y, t0);
+            panner3d.positionZ.setValueAtTime(spec.spatial.z, t0);
+            panner3d.connect(channelNodes.duckGain);
+            dest = panner3d;
+        } else if (spec.pan !== undefined && spec.pan !== 0 && typeof ctx.createStereoPanner === 'function') {
+            const stereo = ctx.createStereoPanner();
+            stereo.pan.setValueAtTime(clamp(spec.pan, -1, 1), t0);
+            stereo.connect(channelNodes.duckGain);
+            dest = stereo;
+        }
+
         if (spec.kind === 'tone') {
             const osc = ctx.createOscillator();
             const g = ctx.createGain();
@@ -291,13 +367,31 @@ export class WebAudioBackend implements AudioBackend {
             g.gain.exponentialRampToValueAtTime(vol, t0 + atk);
             g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
 
+            let stageOut: AudioNode = g;
+            osc.connect(g);
             if (spec.filterLowpassHz && spec.filterLowpassHz > 0) {
                 const flt = ctx.createBiquadFilter();
                 flt.type = 'lowpass';
                 flt.frequency.value = spec.filterLowpassHz;
-                osc.connect(g).connect(flt).connect(channelNodes.duckGain);
+                stageOut.connect(flt);
+                stageOut = flt;
+            }
+            if (spec.formants && spec.formants.length > 0) {
+                for (const fm of spec.formants) {
+                    const bp = ctx.createBiquadFilter();
+                    bp.type = 'bandpass';
+                    bp.frequency.value = Math.max(60, fm.freqHz);
+                    bp.Q.value = Math.max(0.5, fm.q ?? 4.5);
+                    if (fm.gain !== undefined && fm.gain !== 1) {
+                        const fg = ctx.createGain();
+                        fg.gain.value = Math.max(0, fm.gain);
+                        stageOut.connect(bp).connect(fg).connect(dest);
+                    } else {
+                        stageOut.connect(bp).connect(dest);
+                    }
+                }
             } else {
-                osc.connect(g).connect(channelNodes.duckGain);
+                stageOut.connect(dest);
             }
             osc.start(t0);
             osc.stop(t0 + dur + 0.03);
@@ -314,7 +408,7 @@ export class WebAudioBackend implements AudioBackend {
         flt.Q.value = Math.max(0.1, spec.q ?? 1.2);
         g.gain.setValueAtTime(vol, t0);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        src.connect(flt).connect(g).connect(channelNodes.duckGain);
+        src.connect(flt).connect(g).connect(dest);
         src.start(t0);
         src.stop(t0 + dur + 0.02);
     }

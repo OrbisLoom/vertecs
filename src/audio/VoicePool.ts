@@ -48,6 +48,26 @@ export interface SfxOptions {
     throttleMs?: number;
     /** Per-call override of the per-key concurrent cap. */
     maxConcurrent?: number;
+    /** Optional start offset inside the buffer (seconds, e.g. silence trim / syllable slice). */
+    offsetSec?: number;
+    /** Optional playback slice duration (seconds, ignored when `loop === true`). */
+    durationSec?: number;
+    /** Optional fine pitch shift in cents (100 cents = 1 semitone, applied via `source.detune`). */
+    detuneCents?: number;
+    /** Optional end playbackRate for intra-syllable intonation glide. */
+    playbackRateEnd?: number;
+    /** Duration (seconds) over which `playbackRate` glides to `playbackRateEnd` (default 0.35s). */
+    playbackRateGlideSec?: number;
+    /** Optional lowpass filter ceiling (Hz). */
+    filterLowpassHz?: number;
+    /**
+     * Monophonic choke group key (e.g. `'actor.voice:cat_captain'`).
+     * Starting a new voice in the same choke group fades out any existing voice in that group
+     * over `chokeFadeMs` (default 30ms) so rapid syllables never blur into overlapping chorus.
+     */
+    chokeGroup?: string;
+    /** Fade-out duration (ms) when choking previous voices in `chokeGroup` (default 30ms). */
+    chokeFadeMs?: number;
     /** Fade-in ramp duration (ms). 0 = instant. */
     fadeInMs?: number;
 }
@@ -71,6 +91,7 @@ export interface VoiceHandle {
     setVolume(v: number): void;
     setPan(p: number): void;
     setPosition(x: number, y: number, z: number): void;
+    setPlaybackRate(rate: number): void;
     isPlaying(): boolean;
 }
 
@@ -85,6 +106,7 @@ export interface VoicePoolOptions {
 
 interface VoiceRecord extends Voice {
     backendVoice: BackendVoice;
+    chokeGroup?: string;
 }
 
 export class VoicePool {
@@ -95,6 +117,7 @@ export class VoicePool {
     private nextId = 1;
     private readonly voices = new Map<number, VoiceRecord>();
     private readonly voicesByKey = new Map<string, Set<number>>();
+    private readonly voicesByChoke = new Map<string, Set<number>>();
     private readonly lastPlayedAt = new Map<string, number>();
     private readonly random: () => number;
 
@@ -122,6 +145,20 @@ export class VoicePool {
         if (opts.throttleMs != null) {
             const last = this.lastPlayedAt.get(key);
             if (last != null && now - last < opts.throttleMs) return null;
+        }
+
+        // (a2) Monophonic choke group (e.g. 30ms rapid syllable cutoff).
+        if (opts.chokeGroup) {
+            const chokeSet = this.voicesByChoke.get(opts.chokeGroup);
+            if (chokeSet && chokeSet.size > 0) {
+                const fadeMs = opts.chokeFadeMs ?? 30;
+                for (const prevId of [...chokeSet]) {
+                    const prev = this.voices.get(prevId);
+                    if (!prev || !prev.alive) continue;
+                    this.cleanup(prev.id);
+                    prev.backendVoice.stop(fadeMs);
+                }
+            }
         }
 
         // (b) Per-key concurrent cap.
@@ -152,6 +189,7 @@ export class VoicePool {
             id, key, channel, priority,
             startedAt: now,
             alive: true,
+            chokeGroup: opts.chokeGroup,
             // Filled below.
             backendVoice: null as unknown as BackendVoice,
         };
@@ -160,10 +198,16 @@ export class VoicePool {
             buffer,
             channel,
             pitch,
+            detuneCents: opts.detuneCents,
+            playbackRateEnd: opts.playbackRateEnd,
+            playbackRateGlideSec: opts.playbackRateGlideSec,
+            filterLowpassHz: opts.filterLowpassHz,
             volume: clamp01(opts.volume ?? 1),
             pan: clamp(opts.pan ?? 0, -1, 1),
             spatial: opts.spatial,
             loop: !!opts.loop,
+            offsetSec: opts.offsetSec,
+            durationSec: opts.durationSec,
             fadeInMs: opts.fadeInMs ?? 0,
             onEnded: () => this.cleanup(id),
         });
@@ -172,6 +216,11 @@ export class VoicePool {
         let set = this.voicesByKey.get(key);
         if (!set) { set = new Set(); this.voicesByKey.set(key, set); }
         set.add(id);
+        if (opts.chokeGroup) {
+            let cset = this.voicesByChoke.get(opts.chokeGroup);
+            if (!cset) { cset = new Set(); this.voicesByChoke.set(opts.chokeGroup, cset); }
+            cset.add(id);
+        }
         this.lastPlayedAt.set(key, now);
 
         return this.makeHandle(record);
@@ -248,6 +297,13 @@ export class VoicePool {
             set.delete(id);
             if (set.size === 0) this.voicesByKey.delete(r.key);
         }
+        if (r.chokeGroup) {
+            const cset = this.voicesByChoke.get(r.chokeGroup);
+            if (cset) {
+                cset.delete(id);
+                if (cset.size === 0) this.voicesByChoke.delete(r.chokeGroup);
+            }
+        }
     }
 
     private makeHandle(r: VoiceRecord): VoiceHandle {
@@ -262,6 +318,7 @@ export class VoicePool {
             setVolume: (v) => { if (r.alive) r.backendVoice.setVolume(clamp01(v)); },
             setPan:    (p) => { if (r.alive) r.backendVoice.setPan(clamp(p, -1, 1)); },
             setPosition: (x, y, z) => { if (r.alive) r.backendVoice.setPosition?.(x, y, z); },
+            setPlaybackRate: (rate) => { if (r.alive) r.backendVoice.setPlaybackRate?.(Math.max(0, Math.min(4, rate))); },
             isPlaying: () => r.alive,
         };
     }

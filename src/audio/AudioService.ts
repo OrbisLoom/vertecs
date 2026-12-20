@@ -10,12 +10,10 @@ import type {
     ProceduralLoopHandle,
 } from './AudioBackend';
 import { SUB_CHANNEL_KEYS } from './AudioBackend';
-import { ChannelManager, type DuckHandle, type DuckOptions } from './ChannelManager';
+import { ChannelManager, type AudioStateStore, type DuckHandle, type DuckOptions } from './ChannelManager';
 import { VoicePool, type VoiceHandle, type SfxOptions, type Voice } from './VoicePool';
 import { BgmController, type BgmOptions } from './BgmController';
-import { SCENE_POLICIES, type ChannelMode } from './ScenePolicy';
-import type { SceneState } from '../scene/Scene';
-import type { SharedState } from '../scene/SharedState';
+import { SCENE_POLICIES, type AudioSceneState, type ChannelMode } from './ScenePolicy';
 import { createResourceKey } from '../core/Resources';
 import { WebAudioBackend } from './WebAudioBackend';
 import { MockAudioBackend } from './MockAudioBackend';
@@ -35,7 +33,7 @@ export interface AudioServiceConfig {
     /** Buffer lookup. See `bufferProviderFromAssetLoader` factory. */
     bufferProvider: BufferProvider;
     /** Optional — enables persistence of channel volumes / mute. */
-    shared?: SharedState;
+    shared?: AudioStateStore;
     /** Voice pool tuning. */
     voicePool?: { maxVoices?: number; maxConcurrentPerKey?: number };
     /**
@@ -115,6 +113,19 @@ export class AudioService {
     /** Register a runtime or procedurally generated audio buffer by key. */
     registerBuffer(key: string, buffer: DecodedBuffer): void {
         this.registeredBuffers.set(key, buffer);
+    }
+
+    /** Decode raw encoded audio bytes via backend and register under `key`. */
+    async decodeAndRegisterBuffer(key: string, data: ArrayBuffer): Promise<DecodedBuffer | null> {
+        if (!this.backend.decodeAudioData) return null;
+        const decoded = await this.backend.decodeAudioData(data);
+        if (decoded) this.registeredBuffers.set(key, decoded);
+        return decoded;
+    }
+
+    /** Returns true if a buffer is registered or provided for `key`. */
+    hasBuffer(key: string): boolean {
+        return this.resolveBuffer(key) !== null;
     }
 
     /** Unregister a previously registered runtime buffer. */
@@ -229,7 +240,7 @@ export class AudioService {
      * canceled. AudioService keeps a tracking handle per channel mode so
      * repeat calls don't pile up.
      */
-    applyScenePolicy(state: SceneState): void {
+    applyScenePolicy(state: AudioSceneState): void {
         const policy = SCENE_POLICIES[state];
         for (const ch of SUB_CHANNEL_KEYS) {
             this.applyChannelMode(ch, policy[ch]);

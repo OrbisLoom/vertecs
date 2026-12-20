@@ -8,10 +8,13 @@ import type {
   WorkStyleOverride,
 } from './attachment-schema';
 
-export type GaitStyle = 'swagger' | 'heavy_trudge' | 'waddle' | 'hexapod_scuttle';
-export type CarryMode = 'hands' | 'pouch' | 'claw_lift';
-export type EmotionState = 'neutral' | 'happy' | 'smug' | 'shy' | 'sleepy' | 'surprised';
-export type ActionState =
+export type BuiltinGaitStyle = 'swagger' | 'heavy_trudge' | 'waddle' | 'hexapod_scuttle';
+export type GaitStyle = BuiltinGaitStyle | (string & {});
+export type BuiltinCarryMode = 'hands' | 'pouch' | 'claw_lift';
+export type CarryMode = BuiltinCarryMode | (string & {});
+export type BuiltinEmotionState = 'neutral' | 'happy' | 'smug' | 'shy' | 'sleepy' | 'surprised';
+export type EmotionState = BuiltinEmotionState | (string & {});
+export type BuiltinActionState =
   | 'none'
   | 'run'
   | 'work'
@@ -28,6 +31,7 @@ export type ActionState =
   | 'hit'
   | 'sleep'
   | 'death';
+export type ActionState = BuiltinActionState | (string & {});
 
 export interface LimbLegMeta {
   joint: string;
@@ -161,8 +165,15 @@ export interface MotorIntent {
   action?: ActionState;
   /** Optional gameplay work cycle duration (seconds) so chop/hoe/attack swing rhythm aligns with rule ticks. */
   actionCycleSec?: number | null;
-  /** Conversational speaking / Animalese chatter (true or 0..1 intensity) */
+  /** Conversational speaking / Animalese chatter (true or 0..1 intensity; uses procedural oscillator when `talkEnvelope` is omitted) */
   talk?: boolean | number;
+  /**
+   * Direct audio-driven lip-sync mouth openness [0..1] (e.g. from `ActorSpeechFrame.level` or real TTS 30fps envelope).
+   * When provided (even `0`), bypasses the internal procedural oscillator so mouth movement aligns 1:1 with spoken syllables!
+   */
+  talkEnvelope?: number;
+  /** Optional active vowel viseme (`'a' | 'e' | 'i' | 'o' | 'u' | 'closed'`) paired with `talkEnvelope` for accurate mouth shaping. */
+  talkViseme?: string;
   /** Enable/disable automatic periodic blinking (default true) */
   blinkEnabled?: boolean;
   /** Optional head aim offset (rad) */
@@ -791,12 +802,17 @@ export class LimbMotorSystem {
       rawEmotion;
     const strikePhase = action === 'death' || action === 'sleep' || action === 'sit' ? 0 : clamp(intent.strikePhase ?? 0, 0, 1);
     this.lastStrikePhase = strikePhase;
-    const rawTalk = typeof intent.talk === 'number' ? clamp(intent.talk, 0, 1) : intent.talk ? 1 : 0;
+    const rawTalk = typeof intent.talkEnvelope === 'number'
+      ? clamp(intent.talkEnvelope, 0, 1)
+      : typeof intent.talk === 'number'
+        ? clamp(intent.talk, 0, 1)
+        : intent.talk ? 1 : 0;
     const targetTalk = rawTalk * aliveFactor * (1 - this.actSleep);
 
     this.speedSmooth = safeDt > 0 ? smoothExp(this.speedSmooth, targetSpeed, 12, safeDt) : targetSpeed;
     this.carrySmooth = safeDt > 0 ? smoothExp(this.carrySmooth, targetCarry, 11, safeDt) : targetCarry;
-    this.talkSmooth = safeDt > 0 ? smoothExp(this.talkSmooth, targetTalk, 14, safeDt) : targetTalk;
+    const talkRate = typeof intent.talkEnvelope === 'number' ? 48 : 14;
+    this.talkSmooth = safeDt > 0 ? smoothExp(this.talkSmooth, targetTalk, talkRate, safeDt) : targetTalk;
 
     const tt = this.time + this.seed;
     const at = this.actionLocalTime;
@@ -853,12 +869,19 @@ export class LimbMotorSystem {
         ? 1 : 0;
     this.extraSteamSmooth = safeDt > 0 ? smoothExp(this.extraSteamSmooth, wantExtraSteam, 6, safeDt) : wantExtraSteam;
 
-    // Animalese-style crisp open/close syllable envelope with natural phrase breath pauses
-    const phraseGate = clamp(Math.sin(tt * 2.15) * 1.65 + 0.72, 0, 1);
-    const rawSyll = Math.sin(tt * 15.0 + this.seed * 3.1) * 0.65 + Math.sin(tt * 24.5 + this.seed * 1.7) * 0.35;
-    const syllWave = Math.pow(clamp(rawSyll * 0.55 + 0.50, 0, 1), 1.45);
-    this.talkPhrase = this.talkSmooth * phraseGate;
-    this.talkPulse = this.talkPhrase * syllWave;
+    // Animalese-style crisp open/close syllable envelope:
+    // Use direct 1:1 audio envelope when `talkEnvelope` is supplied; otherwise fall back to procedural chatter oscillator.
+    if (typeof intent.talkEnvelope === 'number') {
+      const env = this.talkSmooth;
+      this.talkPhrase = env > 0.03 ? 1 : 0;
+      this.talkPulse = env;
+    } else {
+      const phraseGate = clamp(Math.sin(tt * 2.15) * 1.65 + 0.72, 0, 1);
+      const rawSyll = Math.sin(tt * 15.0 + this.seed * 3.1) * 0.65 + Math.sin(tt * 24.5 + this.seed * 1.7) * 0.35;
+      const syllWave = Math.pow(clamp(rawSyll * 0.55 + 0.50, 0, 1), 1.45);
+      this.talkPhrase = this.talkSmooth * phraseGate;
+      this.talkPulse = this.talkPhrase * syllWave;
+    }
 
     const wantShellTuck = this.meta.hasShellTuck && (emotion === 'shy' || emotion === 'surprised' || this.actHit > 0.35 || this.actSleep > 0.4) ? 1 : 0;
     this.shellTuckSmooth = safeDt > 0 ? smoothExp(this.shellTuckSmooth, wantShellTuck, 9, safeDt) : wantShellTuck;
@@ -1831,7 +1854,7 @@ export class LimbMotorSystem {
       const isSereneSnout = this.meta.mouthStyle === 'serene_snout';
       const wantHappyOpen = !isSereneSnout && (emotion === 'happy' || this.actCheer > 0.35);
       const wantSurprisedOpen = emotion === 'surprised' || this.hitRecoil > 0.25;
-      const talkOpen = this.talkPulse > 0.14;
+      const talkOpen = this.talkPulse > 0.08;
       const showOpenMouth =
         this.actDeath < 0.5 &&
         this.actSleep < 0.45 &&
@@ -1857,12 +1880,13 @@ export class LimbMotorSystem {
 
       if (this.mouth) {
         if (isSereneSnout) {
-          // Serene-snout morphologies stay closed at rest and pop open into a clean flat "O" when talking/surprised!
-          const openAmt = Math.max(this.talkPulse * 1.45, wantSurprisedOpen ? 1.15 : 0);
+          // Serene-snout morphologies (e.g. capybara) stay closed at rest and open gently on the snout face
+          // (capped <= 0.88 so the downward-pivoted `f_mouth` mesh never drops below the chin!).
+          const openAmt = Math.max(this.talkPulse * 1.25, wantSurprisedOpen ? 0.95 : 0);
           const visible = openAmt > 0.08 && this.actDeath < 0.5 && this.actSleep < 0.45;
           this.mouth.node.visible = visible;
-          const sx = visible ? 0.82 + Math.min(1, openAmt) * 0.22 : 0.85;
-          const sy = visible ? clamp(openAmt, 0.25, 1.35) : 0.02;
+          const sx = visible ? 0.78 + Math.min(1, openAmt) * 0.16 : 0.80;
+          const sy = visible ? clamp(openAmt * 0.72, 0.22, 0.88) : 0.02;
           this.mouth.node.scale.set(this.mouth.scale.x * sx, this.mouth.scale.y * sy, this.mouth.scale.z);
         } else {
           // All other mouthed characters: show resting closed lip at neutral/smug/shy/sleepy,

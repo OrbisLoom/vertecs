@@ -4,7 +4,16 @@ import type {
     SubChannelKey,
 } from './AudioBackend';
 import { CHANNEL_KEYS } from './AudioBackend';
-import type { SharedState } from '../scene/SharedState';
+
+/**
+ * Minimal key-value store port for persisting channel volume & mute preferences.
+ * Structurally compatible with `SharedState` without importing `scene/`.
+ */
+export interface AudioStateStore {
+    get<T>(key: string): T | undefined;
+    set<T>(key: string, value: T): void;
+    register?<T>(key: string, defaultValue: T): void;
+}
 
 /**
  * Mixer channel state + ducking. Talks to the backend through the
@@ -72,7 +81,7 @@ export class ChannelManager {
 
     constructor(
         private readonly backend: AudioBackend,
-        private readonly shared: SharedState | null = null,
+        private readonly shared: AudioStateStore | null = null,
     ) {
         for (const ch of CHANNEL_KEYS) {
             this.channels.set(ch, { volume: 1, muted: false, suspended: false });
@@ -209,8 +218,8 @@ export class ChannelManager {
         try {
             this.shared.set(STORAGE_KEY, snapshot);
         } catch {
-            // Key not yet registered — register lazily.
-            this.shared.register(STORAGE_KEY, snapshot);
+            // Key not yet registered — register lazily if store supports registration.
+            this.shared.register?.(STORAGE_KEY, snapshot);
         }
     }
 

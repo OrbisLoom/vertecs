@@ -10,16 +10,16 @@
 
 // ── Channel keys ──────────────────────────────────────────────────────
 
-export type ChannelKey = 'master' | 'bgm' | 'sfx' | 'ambient' | 'ui';
+export type ChannelKey = 'master' | 'bgm' | 'sfx' | 'voice' | 'ambient' | 'ui';
 
 /** All channels that hang off master (i.e. everything except master itself). */
 export type SubChannelKey = Exclude<ChannelKey, 'master'>;
 
 export const CHANNEL_KEYS: readonly ChannelKey[] =
-    ['master', 'bgm', 'sfx', 'ambient', 'ui'] as const;
+    ['master', 'bgm', 'sfx', 'voice', 'ambient', 'ui'] as const;
 
 export const SUB_CHANNEL_KEYS: readonly SubChannelKey[] =
-    ['bgm', 'sfx', 'ambient', 'ui'] as const;
+    ['bgm', 'sfx', 'voice', 'ambient', 'ui'] as const;
 
 // ── Buffer + voice types ─────────────────────────────────────────────
 
@@ -65,6 +65,14 @@ export interface PlaySpec {
     channel: SubChannelKey;
     /** Pitch multiplier, 1 = original. Implemented via playbackRate. */
     pitch: number;
+    /** Optional fine pitch shift in cents (100 cents = 1 semitone, applied via `source.detune`). */
+    detuneCents?: number;
+    /** Optional end playbackRate for smooth intra-syllable intonation glide (`exponentialRampToValueAtTime`). */
+    playbackRateEnd?: number;
+    /** Duration (seconds) over which `playbackRate` glides to `playbackRateEnd` (default 0.35s). */
+    playbackRateGlideSec?: number;
+    /** Optional lowpass filter ceiling (Hz) for sample-based voice shaping. */
+    filterLowpassHz?: number;
     /** Per-voice volume in [0, 1]. */
     volume: number;
     /** Stereo pan in [-1, 1]. */
@@ -73,6 +81,10 @@ export interface PlaySpec {
     spatial?: Spatial3DParams;
     /** Loop the source forever. */
     loop: boolean;
+    /** Optional start offset inside the buffer (seconds, e.g. silence trim or syllable slice). */
+    offsetSec?: number;
+    /** Optional playback slice duration (seconds, ignored when `loop === true`). */
+    durationSec?: number;
     /** Fade-in ramp duration in ms. 0 = instant. */
     fadeInMs?: number;
     /**
@@ -91,6 +103,8 @@ export interface BackendVoice {
     setPan(p: number): void;
     /** Live 3D world position update (for voices created with `spatial`). */
     setPosition?(x: number, y: number, z: number): void;
+    /** Live playbackRate update (0 = freeze-pause, 1 = normal speed). */
+    setPlaybackRate?(rate: number): void;
     /**
      * Stop with a fade-out ramp. Idempotent — multiple stops are no-ops after
      * the first. Backend MUST eventually invoke spec.onEnded; immediately if
@@ -104,6 +118,15 @@ export interface BackendVoice {
 export type SynthWaveform = 'sine' | 'triangle' | 'sawtooth' | 'square';
 export type NoiseColor = 'white' | 'pink';
 
+export interface SynthFormantSpec {
+    /** Resonant center frequency (Hz), e.g. F1=700Hz, F2=1200Hz for vowel 'a'. */
+    readonly freqHz: number;
+    /** Filter Q factor (sharpness, default 4.5). */
+    readonly q?: number;
+    /** Relative gain weight of this formant band (default 1.0). */
+    readonly gain?: number;
+}
+
 export interface SynthToneSpec {
     readonly kind: 'tone';
     readonly channel: SubChannelKey;
@@ -115,6 +138,12 @@ export interface SynthToneSpec {
     readonly delaySec?: number;
     readonly attackSec?: number;
     readonly filterLowpassHz?: number;
+    /** Optional parallel bandpass formant bank (vocal-tract resonance for stylized speech). */
+    readonly formants?: readonly SynthFormantSpec[];
+    /** Optional static stereo pan [-1, 1]. */
+    readonly pan?: number;
+    /** Optional 3D world-space spatialization (`PannerNode`). */
+    readonly spatial?: Spatial3DParams;
 }
 
 export interface SynthNoiseBurstSpec {
@@ -126,6 +155,10 @@ export interface SynthNoiseBurstSpec {
     readonly volume: number;
     readonly delaySec?: number;
     readonly noiseColor?: NoiseColor;
+    /** Optional static stereo pan [-1, 1]. */
+    readonly pan?: number;
+    /** Optional 3D world-space spatialization (`PannerNode`). */
+    readonly spatial?: Spatial3DParams;
 }
 
 export type SynthSpec = SynthToneSpec | SynthNoiseBurstSpec;
@@ -197,6 +230,9 @@ export interface AudioBackend {
 
     /** Installs or clears a convolution reverb send on `sfx` & `ambient` channels (e.g. outdoor vs interior). */
     setReverb?(impulse: DecodedBuffer | null, wetGain?: number): void;
+
+    /** Decodes raw encoded audio bytes (`.wav`/`.ogg`/`.mp3`/`.aac`) into a backend `DecodedBuffer`. */
+    decodeAudioData?(data: ArrayBuffer): Promise<DecodedBuffer | null>;
 
     /** Post-gesture unlock state. */
     isUnlocked(): boolean;

@@ -10,6 +10,7 @@ export type {
     SynthWaveform,
     NoiseColor,
     SynthToneSpec,
+    SynthFormantSpec,
     SynthNoiseBurstSpec,
     SynthSpec,
     NoiseLoopSpec,
@@ -21,11 +22,11 @@ export { MockAudioBackend } from './MockAudioBackend';
 export { WebAudioBackend } from './WebAudioBackend';
 export type { WebAudioBackendConfig } from './WebAudioBackend';
 
-export type { ChannelMode } from './ScenePolicy';
+export type { AudioSceneState, ChannelMode } from './ScenePolicy';
 export { SCENE_POLICIES } from './ScenePolicy';
 
 export { ChannelManager } from './ChannelManager';
-export type { DuckOptions, DuckHandle } from './ChannelManager';
+export type { AudioStateStore, DuckOptions, DuckHandle } from './ChannelManager';
 
 export { VoicePool } from './VoicePool';
 export type { Voice, VoiceHandle, SfxOptions, VoicePoolOptions } from './VoicePool';
@@ -35,3 +36,5 @@ export type { BgmOptions } from './BgmController';
 
 export { AudioService, AUDIO_SERVICE, createDefaultAudioService, bufferProviderFromAssetLoader } from './AudioService';
 export type { AudioServiceConfig, BufferProvider } from './AudioService';
+export { createAudioPlugin } from './AudioPlugin';
+export type { AudioPluginOptions } from './AudioPlugin';
