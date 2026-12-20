@@ -5,10 +5,30 @@ import { UINodeComponent } from '../components/UINode';
 import { UIInteractComponent } from '../components/UIInteract';
 import { UIButtonComponent } from '../components/UIButton';
 import { UITextComponent } from '../components/UIText';
+import { UIPanelComponent } from '../components/UIPanel';
+import { UIImageComponent } from '../components/UIImage';
+import { UIStyleComponent } from '../components/UIStyle';
+import { UIWorldAnchorComponent } from '../components/UIWorldAnchor';
 import type { TextManager } from '../text/TextManager';
 import { LAYER_ORDER } from './hitTest';
 
-export type UISemanticRole = 'button' | 'scroll' | 'text';
+export type UISemanticRole = 'button' | 'scroll' | 'text' | 'panel' | 'image' | 'world_anchor';
+
+export interface UISemanticStyleBinding {
+    themeId?: string;
+    styleType?: string;
+    spriteKey?: string;
+}
+
+export interface UISemanticWorldAnchor {
+    position: [number, number, number];
+    offset: [number, number, number];
+}
+
+export interface CollectUISemanticOptions {
+    /** When true (DEV / OGCP `ui.inspect@1`), also emit visual containers (`panel`, `image`, `world_anchor`) & style bindings. */
+    includeVisualNodes?: boolean;
+}
 
 export interface UISemanticNode {
     entityId: EntityId;
@@ -24,6 +44,8 @@ export interface UISemanticNode {
     rect: [number, number, number, number];
     scroll?: { axis: 'x' | 'y'; offset: number; max: number };
     hotkey?: string | null;
+    worldAnchor?: UISemanticWorldAnchor;
+    styleBinding?: UISemanticStyleBinding;
 }
 
 /** 清理富文本标签（[color=#fff]...[/color]）以便输出纯净语义文本 */
@@ -106,7 +128,9 @@ export function collectUISemanticTree(
     scaleX: number,
     scaleY: number,
     textManager: TextManager | null = null,
+    options?: CollectUISemanticOptions,
 ): UISemanticNode[] {
+    const includeVisual = Boolean(options?.includeVisualNodes);
     const out: UISemanticNode[] = [];
     for (const node of world.query(UINodeComponent)) {
         if (!node.visible || !node._effectiveVisible) continue;
@@ -127,6 +151,24 @@ export function collectUISemanticTree(
         );
         if (!rect) continue;
 
+        const anchorComp = includeVisual ? entity.getComponent(UIWorldAnchorComponent) : undefined;
+        const styleComp = includeVisual ? entity.getComponent(UIStyleComponent) : undefined;
+        const imgComp = includeVisual ? entity.getComponent(UIImageComponent) : undefined;
+
+        const extraMeta: Pick<UISemanticNode, 'worldAnchor' | 'styleBinding'> = {};
+        if (anchorComp) {
+            extraMeta.worldAnchor = {
+                position: [anchorComp.position[0], anchorComp.position[1], anchorComp.position[2]],
+                offset: [anchorComp.offset[0], anchorComp.offset[1], anchorComp.offset[2]],
+            };
+        }
+        if (styleComp || imgComp) {
+            extraMeta.styleBinding = {
+                ...(styleComp ? { themeId: styleComp.theme, styleType: String(styleComp.styleType) } : {}),
+                ...(imgComp ? { spriteKey: imgComp.frame ? `${imgComp.textureKey}:${imgComp.frame}` : imgComp.textureKey } : {}),
+            };
+        }
+
         const interact = entity.getComponent(UIInteractComponent);
         if (node.interactive && interact) {
             const btn = entity.getComponent(UIButtonComponent);
@@ -142,6 +184,7 @@ export function collectUISemanticTree(
                 state: interact.state,
                 rect,
                 hotkey: btn?.hotkey ?? null,
+                ...extraMeta,
             });
             continue;
         }
@@ -163,6 +206,7 @@ export function collectUISemanticTree(
                     offset: node.scroll === 'x' ? node.scrollX : node.scrollY,
                     max: node.scroll === 'x' ? node._scrollMaxX : node._scrollMaxY,
                 },
+                ...extraMeta,
             });
             continue;
         }
@@ -181,6 +225,54 @@ export function collectUISemanticTree(
                     interactive: false,
                     state: 'normal',
                     rect,
+                    ...extraMeta,
+                });
+                continue;
+            }
+        }
+
+        if (includeVisual) {
+            if (anchorComp) {
+                out.push({
+                    entityId: entity.id,
+                    id: entity.name || `anchor-${entity.id}`,
+                    role: 'world_anchor',
+                    label: collectButtonLabel(world, entity.id, textManager) || entity.name || `anchor-${entity.id}`,
+                    layer: node.layer,
+                    zIndex: node.zIndex,
+                    enabled: true,
+                    interactive: false,
+                    state: 'normal',
+                    rect,
+                    ...extraMeta,
+                });
+            } else if (imgComp) {
+                out.push({
+                    entityId: entity.id,
+                    id: entity.name || `img-${entity.id}`,
+                    role: 'image',
+                    label: entity.name || imgComp.textureKey,
+                    layer: node.layer,
+                    zIndex: node.zIndex,
+                    enabled: true,
+                    interactive: false,
+                    state: 'normal',
+                    rect,
+                    ...extraMeta,
+                });
+            } else if (entity.hasComponent(UIPanelComponent)) {
+                out.push({
+                    entityId: entity.id,
+                    id: entity.name || `panel-${entity.id}`,
+                    role: 'panel',
+                    label: entity.name || `panel-${entity.id}`,
+                    layer: node.layer,
+                    zIndex: node.zIndex,
+                    enabled: true,
+                    interactive: false,
+                    state: 'normal',
+                    rect,
+                    ...extraMeta,
                 });
             }
         }

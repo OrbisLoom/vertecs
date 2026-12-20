@@ -1,5 +1,5 @@
 import { Component } from '../core/Component';
-import type { UIStyleRegistry, DeepPartial } from '../ui/StyleRegistry';
+import type { UIStyleRegistry, DeepPartial } from './UIStyleRegistry';
 
 /**
  * UI 节点的样式挂靠 —— 参考 design.md §7.5

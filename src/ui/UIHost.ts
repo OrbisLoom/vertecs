@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { World } from '../core/World';
 import type { Entity } from '../core/Entity';
 import { SystemPhase } from '../core/types';
-import { createResourceKey } from '../core/Resources';
+import { createSharedResourceKey } from '../core/Resources';
 import { defineSystem } from '../core/defineSystem';
 import { AssetLoader } from '../renderer/AssetLoader';
 import { RenderLayerManager, type RenderLayerDef } from '../renderer/RenderLayer';
@@ -14,12 +14,13 @@ import { TextManager } from '../text/TextManager';
 import { layoutText } from '../text/TextLayout';
 import { TextRenderSystem } from '../systems/TextRenderSystem';
 import { SpriteRenderSystem } from '../systems/SpriteRenderSystem';
-import { UIDomBridgeSystem, type UIDomBridgeMode } from '../systems/UIDomBridgeSystem';
+import { UIDomBridgeSystem, type UIDomBridgeMode } from './systems/UIDomBridgeSystem';
 import { Transform2D } from '../components/Transform2D';
 import { UINodeComponent } from '../components/UINode';
 import type { UIInputSource } from '../input/UIInputSource';
-import { getCachedRect } from '../input/viewport';
+import { getCachedRect } from '../utils/viewport';
 import { UIManager } from './UIManager';
+import type { UIWorldProjector } from './systems/UIWorldProjectionSystem';
 import { Theme } from './Theme';
 import { createDefaultTheme } from './defaultTheme';
 import { findBlockingAt } from './hitTest';
@@ -33,6 +34,7 @@ export const DEFAULT_UI_LAYERS: readonly RenderLayerDef[] = [
     { id: 'popup', zIndex: 200, parallax: 0, sortChildren: true },
     { id: 'tooltip', zIndex: 300, parallax: 0, sortChildren: true },
     { id: 'toast', zIndex: 400, parallax: 0, sortChildren: true },
+    { id: 'boot', zIndex: 500, parallax: 0, sortChildren: true },
 ];
 
 export interface UIHostOptions {
@@ -66,6 +68,17 @@ export interface UIHostOptions {
     readonly canvasZIndex?: string;
     /** Enable crisp native-DPI CanvasTexture text rendering (default `true`). */
     readonly crispText?: boolean;
+    /**
+     * Viewport scaling strategy:
+     * - `'integer'` (default): steps `Math.floor(cssFit)` in landscape for pixel-art crispness (`640x360` legacy).
+     * - `'continuous'`: smoothly scales proportionally to `cssFit` (clamped by `minScale..maxScale`) for HD 3D games,
+     *   eliminating sudden 50% size jumps across window resizes and oversized low-res HUD bloat.
+     */
+    readonly scaleMode?: 'integer' | 'continuous';
+    /** Minimum logical CSS scale factor in `'continuous'` mode (default `0.65`). */
+    readonly minScale?: number;
+    /** Maximum logical CSS scale factor in `'continuous'` mode (default `2.4`). */
+    readonly maxScale?: number;
     /** Optional transparent semantic DOM mirror + JSON action tree (`?debug-ui=1` / `?a11y=1` / `__VERTECS_DEBUG_UI__`). */
     readonly domBridge?: boolean | UIDomBridgeMode | 'outline';
     /** Identifier for semantic DOM mirror layer. */
@@ -76,6 +89,54 @@ export interface UIHostOptions {
     readonly inputPhase?: SystemPhase;
 }
 
+export interface UIWorldCameraOptions {
+    /**
+     * Optional floating-origin offset getter (`{ x, y?, z }`).
+     * Shifts `(wx, wy, wz)` by `(-offset.x, -(offset.y ?? 0), -offset.z)` before camera projection,
+     * keeping world-anchored UI precision-safe on planet-scale floating-origin scenes.
+     */
+    readonly getOriginOffset?: () => { readonly x: number; readonly y?: number; readonly z: number };
+}
+
+export interface CameraWorldProjector extends UIWorldProjector {
+    /** Projects a 3D world point directly into CSS pixel coordinates `{ x, y, inFront }`. */
+    projectToCss(wx: number, wy: number, wz: number, cssWidth: number, cssHeight: number): { x: number; y: number; inFront: boolean };
+}
+
+/**
+ * Creates a zero-allocation `CameraWorldProjector` backed by a Three.js `Camera`, with optional
+ * floating-origin coordinate compensation. Centralizes `.project(camera)` inside L1 `vertecs`
+ * so L4 game code never writes raw NDC projection math.
+ */
+export function createCameraWorldProjector(
+    camera: THREE.Camera,
+    options?: UIWorldCameraOptions,
+): CameraWorldProjector {
+    const tmp = new THREE.Vector3();
+    const scratch = { nx: 0, ny: 0, ndcZ: 0 };
+    const project = (wx: number, wy: number, wz: number, out: { nx: number; ny: number; ndcZ: number }) => {
+        const off = options?.getOriginOffset?.();
+        const sx = off ? wx - off.x : wx;
+        const sy = off ? wy - (off.y ?? 0) : wy;
+        const sz = off ? wz - off.z : wz;
+        tmp.set(sx, sy, sz).project(camera);
+        out.nx = tmp.x * 0.5 + 0.5;
+        out.ny = -tmp.y * 0.5 + 0.5;
+        out.ndcZ = tmp.z;
+        return tmp.z >= -1 && tmp.z <= 1;
+    };
+    return {
+        prepareFrame() {
+            camera.updateMatrixWorld();
+        },
+        project,
+        projectToCss(wx, wy, wz, cssWidth, cssHeight) {
+            const inFront = project(wx, wy, wz, scratch);
+            return { x: scratch.nx * cssWidth, y: scratch.ny * cssHeight, inFront };
+        },
+    };
+}
+
 export interface UIHost {
     /** Underlying `THREE.WebGLRenderer` (shared 3D Pass 2 or standalone transparent orthographic surface). */
     readonly renderer: THREE.WebGLRenderer;
@@ -83,6 +144,8 @@ export interface UIHost {
     readonly sharedContext: boolean;
     readonly ui: UIManager;
     readonly theme: Theme;
+    /** Hot-swaps the active UI `Theme` at runtime across all mounted UI trees in 1 frame with zero tree rebuild. */
+    setTheme(nextTheme: Theme): void;
     readonly assets: AssetLoader;
     readonly fonts: FontManager;
     readonly layers: RenderLayerManager;
@@ -99,6 +162,8 @@ export interface UIHost {
     readonly cssPerUnit: number;
     /** Optional fixed integer scale override (`null` = auto). */
     scaleOverride: number | null;
+    /** Controls automatic Pass 2 rendering and pointer/wheel capture (default `true`). */
+    pass2Enabled: boolean;
     /** Synchronous callback fired whenever UI claims a pointerdown (useful for iOS audio unlock). */
     onClaim: (() => void) | null;
     /** Returns true if a container-local CSS point hits a pointer-blocking UI node. */
@@ -107,13 +172,21 @@ export interface UIHost {
     boxOf(entity: Entity): { x: number; y: number; w: number; h: number } | null;
     /** Measures a single line of plain text in logical UI pixels using the given theme font role (default `'body'`). */
     textWidth(str: string, fontRole?: string): number;
+    /** Binds a custom 3D-to-2D world projector for `UIWorldAnchorComponent` nodes. */
+    setWorldProjector(projector: UIWorldProjector | null): void;
+    /** Convenience helper binding a Three.js `Camera` (with optional floating-origin offset) as the zero-allocation world UI projector. */
+    setWorldCamera(camera: THREE.Camera | null, options?: UIWorldCameraOptions): void;
+    /** Projects a 3D world point into UI logical coordinates via the bound projector (`null` if unbound). */
+    projectWorldToLogical(wx: number, wy: number, wz: number): { x: number; y: number; inFront: boolean } | null;
+    /** Projects a 3D world point into container-local CSS pixel coordinates via the bound projector (`null` if unbound). */
+    projectWorldToCss(wx: number, wy: number, wz: number): { x: number; y: number; inFront: boolean } | null;
     /** Immediately renders the 2D orthographic UI stack to the target renderer. */
     renderNow(): void;
     /** Disposes DOM listeners, ECS systems, optional ScenePlugin, 2D stage, and standalone WebGL surface. */
     dispose(): void;
 }
 
-export const UI_HOST = createResourceKey<UIHost>('uiHost');
+export const UI_HOST = createSharedResourceKey<UIHost>('uiHost');
 
 /** Container pointer/wheel adapter feeding `UIInputSystem` in logical UI coordinates. */
 class UIHostInput implements UIInputSource {
@@ -164,11 +237,12 @@ function resolveDomBridgeConfig(
  * Wraps a `UIHost` as a `ScenePlugin` so `SceneHost.renderFrame()` executes the 2D orthographic
  * UI pass in `afterRender` (Pass 2 on the shared renderer).
  */
-export function createUIHostScenePlugin(host: Pick<UIHost, 'renderNow'>, name = 'ui-host-pass2'): ScenePlugin {
+export function createUIHostScenePlugin(host: Pick<UIHost, 'renderNow'> & { readonly pass2Enabled?: boolean }, name = 'ui-host-pass2'): ScenePlugin {
     return {
         name,
         priority: 1000,
         afterRender() {
+            if (host.pass2Enabled === false) return;
             host.renderNow();
         },
     };
@@ -224,7 +298,7 @@ export function createUIHost(world: World, container: HTMLElement, opts: UIHostO
 
     const assets = opts.assets ?? new AssetLoader();
     const fonts = opts.fonts ?? new FontManager();
-    const theme = opts.theme ?? createDefaultTheme();
+    let currentTheme = opts.theme ?? createDefaultTheme();
     const textManager = opts.textManager ?? new TextManager();
     textureCache.set('ui:white', WHITE_TEXTURE);
 
@@ -246,7 +320,7 @@ export function createUIHost(world: World, container: HTMLElement, opts: UIHostO
     const spriteRenderer = new SpriteRenderSystem(assets, layers);
     const ui = new UIManager({
         world,
-        theme,
+        theme: currentTheme,
         textManager,
         fontManager: fonts,
         assetLoader: assets,
@@ -255,7 +329,7 @@ export function createUIHost(world: World, container: HTMLElement, opts: UIHostO
         logicalWidth: designW,
         logicalHeight: designH,
         inputPhase: opts.inputPhase ?? SystemPhase.INPUT,
-        measureText: (tokens, options) => textRenderer.measure(tokens, options),
+        measureText: (tokens, options, fontMeta) => textRenderer.measure(tokens, options, fontMeta),
     });
     ui.init();
     world.addSystem(spriteRenderer, SystemPhase.PRE_RENDER, 110);
@@ -294,6 +368,7 @@ export function createUIHost(world: World, container: HTMLElement, opts: UIHostO
         !(ignoreSelector && event.target instanceof Element && event.target.closest(ignoreSelector));
 
     const move = (e: PointerEvent) => {
+        if (!host.pass2Enabled && !owned.has(e.pointerId)) return;
         if (!ownSurface(e) && !owned.has(e.pointerId)) return;
         const p = toDesign(rel(e).x, rel(e).y);
         input.mouseX = p.x;
@@ -301,7 +376,7 @@ export function createUIHost(world: World, container: HTMLElement, opts: UIHostO
         if (owned.has(e.pointerId)) e.stopImmediatePropagation();
     };
     const down = (e: PointerEvent) => {
-        if (!ownSurface(e)) return;
+        if (!host.pass2Enabled || !ownSurface(e)) return;
         const c = rel(e);
         const p = toDesign(c.x, c.y);
         input.mouseX = p.x;
@@ -348,7 +423,7 @@ export function createUIHost(world: World, container: HTMLElement, opts: UIHostO
         e.stopImmediatePropagation();
     };
     const wheel = (e: WheelEvent) => {
-        if (!ownSurface(e)) return;
+        if (!host.pass2Enabled || !ownSurface(e)) return;
         const c = rel(e);
         if (!blocksAt(c.x, c.y)) return;
         e.stopImmediatePropagation();
@@ -387,15 +462,20 @@ export function createUIHost(world: World, container: HTMLElement, opts: UIHostO
             const baseH = portrait ? designW : designH;
             const cssFit = Math.min(cw / baseW, ch / baseH);
             const crisp = opts.crispText !== false;
-            const fit = crisp
-                ? effDpr * (portrait
-                    ? Math.max(0.85, Math.min(2.2, cssFit))
-                    : cssFit >= 1
-                        ? Math.floor(cssFit)
-                        : Math.max(0.85, cssFit))
-                : opts.standaloneCanvas && targetRenderer
-                    ? winDpr * Math.max(1, Math.floor(cssFit))
-                    : Math.max(1, Math.floor(Math.min(W / baseW, H / baseH)));
+            const continuous = opts.scaleMode === 'continuous';
+            const minS = opts.minScale ?? (continuous ? 0.65 : 0.85);
+            const maxS = opts.maxScale ?? 2.4;
+            const fit = continuous
+                ? effDpr * Math.max(minS, Math.min(maxS, cssFit))
+                : crisp
+                    ? effDpr * (portrait
+                        ? Math.max(0.85, Math.min(2.2, cssFit))
+                        : cssFit >= 1
+                            ? Math.floor(cssFit)
+                            : Math.max(0.85, cssFit))
+                    : opts.standaloneCanvas && targetRenderer
+                        ? winDpr * Math.max(1, Math.floor(cssFit))
+                        : Math.max(1, Math.floor(Math.min(W / baseW, H / baseH)));
             const s = host.scaleOverride
                 ? Math.max(0.85, Math.min(Math.max(fit, effDpr), host.scaleOverride * (crisp ? effDpr : 1)))
                 : fit;
@@ -440,6 +520,7 @@ export function createUIHost(world: World, container: HTMLElement, opts: UIHostO
         });
     };
 
+    let pass2Enabled = true;
     const useSceneHostPlugin = Boolean(opts.sceneHost && sharedContext && opts.renderViaSceneHost);
     const renderSystem = useSceneHostPlugin
         ? null
@@ -448,7 +529,7 @@ export function createUIHost(world: World, container: HTMLElement, opts: UIHostO
             phase: 'render',
             priority: 10,
             run() {
-                renderNow();
+                if (pass2Enabled) renderNow();
             },
         }).create();
 
@@ -459,7 +540,10 @@ export function createUIHost(world: World, container: HTMLElement, opts: UIHostO
 
     const scenePluginName = 'ui-host-pass2';
     if (useSceneHostPlugin && opts.sceneHost) {
-        opts.sceneHost.use(createUIHostScenePlugin({ renderNow }, scenePluginName));
+        opts.sceneHost.use(createUIHostScenePlugin({
+            renderNow,
+            get pass2Enabled() { return pass2Enabled; },
+        }, scenePluginName));
     }
 
     const bridgeCfg = resolveDomBridgeConfig(opts.domBridge);
@@ -478,12 +562,20 @@ export function createUIHost(world: World, container: HTMLElement, opts: UIHostO
         world.addSystem(domBridge, SystemPhase.RENDER, 20);
     }
 
+    let activeProjector: UIWorldProjector | null = null;
+    const scratchProj = { nx: 0, ny: 0, ndcZ: 0 };
     let disposed = false;
     host = {
         renderer: gl,
         sharedContext,
         ui,
-        theme,
+        get theme() { return currentTheme; },
+        setTheme(nextTheme: Theme): void {
+            if (currentTheme === nextTheme) return;
+            currentTheme = nextTheme;
+            ui.setTheme(nextTheme);
+            for (const l of layers.getAll()) l.markDirty();
+        },
         assets,
         fonts,
         layers,
@@ -491,11 +583,36 @@ export function createUIHost(world: World, container: HTMLElement, opts: UIHostO
         blocksAt,
         boxOf,
         onClaim: null,
+        get pass2Enabled() { return pass2Enabled; },
+        set pass2Enabled(v: boolean) { pass2Enabled = v; },
         textWidth(str: string, fontRole = 'body'): number {
-            const f = theme.font(fontRole);
+            const f = currentTheme.font(fontRole);
             const tokens = [{ type: 'text' as const, text: str, style: { fontId: f.fontId, fontSize: f.size, color: 0, bold: false, effects: [] } }];
             const options = { maxWidth: 0, align: 'left' as const, lineSpacing: 0, letterSpacing: 0, fontLineHeight: true };
-            return textRenderer.measure(tokens, options)?.width ?? layoutText(tokens, fonts, options).totalWidth;
+            return textRenderer.measure(tokens, options, {
+                family: f.family,
+                weight: f.weight,
+                lineHeightRatio: f.lineHeightRatio,
+            })?.width ?? layoutText(tokens, fonts, options).totalWidth;
+        },
+        setWorldProjector(projector: UIWorldProjector | null): void {
+            activeProjector = projector;
+            ui.setWorldProjector(projector);
+        },
+        setWorldCamera(camera: THREE.Camera | null, options?: UIWorldCameraOptions): void {
+            const projector = camera ? createCameraWorldProjector(camera, options) : null;
+            activeProjector = projector;
+            ui.setWorldProjector(projector);
+        },
+        projectWorldToLogical(wx: number, wy: number, wz: number) {
+            if (!activeProjector) return null;
+            const inFront = activeProjector.project(wx, wy, wz, scratchProj);
+            return { x: scratchProj.nx * state.width, y: scratchProj.ny * state.height, inFront };
+        },
+        projectWorldToCss(wx: number, wy: number, wz: number) {
+            if (!activeProjector) return null;
+            const inFront = activeProjector.project(wx, wy, wz, scratchProj);
+            return { x: scratchProj.nx * state.cssW, y: scratchProj.ny * state.cssH, inFront };
         },
         renderNow,
         get scale() { return state.scale; },

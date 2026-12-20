@@ -1,11 +1,12 @@
 import type { World } from '../core/World';
-import { invalidateMeasure } from './invalidate';
+import { invalidateMeasure } from '../components/UINode';
 import type { Entity } from '../core/Entity';
 import type { EntityId } from '../core/types';
 import { Transform2D } from '../components/Transform2D';
 import { UINodeComponent } from '../components/UINode';
 import { UILayoutComponent } from '../components/UILayout';
 import { UIAnchorComponent } from '../components/UIAnchor';
+import { UIWorldAnchorComponent } from '../components/UIWorldAnchor';
 import { UIInteractComponent } from '../components/UIInteract';
 import { UIStyleComponent } from '../components/UIStyle';
 import { UITextComponent } from '../components/UIText';
@@ -74,17 +75,24 @@ export function buildUI(
         zIndex,
         visible: def.visible,
         alpha: def.alpha,
+        rotation: def.rotation,
+        scale: def.scale,
+        slot: def.slot,
+        transition: def.transition,
     });
     node.parentId = parentId;
     entity.addComponent(node);
 
-    // Anchor
-    if (def.anchor) {
+    // Anchor (world-anchored nodes auto-detach from flex flow with a TOP_LEFT anchor)
+    if (def.anchor || def.worldAnchor) {
         entity.addComponent(new UIAnchorComponent({
-            anchor: def.anchor.anchor,
-            offsetX: def.anchor.offsetX,
-            offsetY: def.anchor.offsetY,
+            anchor: def.anchor?.anchor ?? 'TOP_LEFT',
+            offsetX: def.anchor?.offsetX ?? 0,
+            offsetY: def.anchor?.offsetY ?? 0,
         }));
+    }
+    if (def.worldAnchor) {
+        entity.addComponent(new UIWorldAnchorComponent(def.worldAnchor));
     }
 
     // Layout（panel/hbox/vbox 或显式指定）
@@ -138,6 +146,7 @@ export function buildUI(
                 maxWidth: def.maxWidth,
                 maxLines: def.maxLines,
                 ellipsis: def.ellipsis,
+                visibleChars: def.visibleChars,
             }));
             // TextComponent 由 UIRenderSyncSystem 填字段；实体必须先有它
             entity.addComponent(new TextComponent({

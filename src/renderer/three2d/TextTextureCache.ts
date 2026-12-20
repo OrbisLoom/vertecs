@@ -5,6 +5,12 @@ import { hexToCss } from './ThreeVectorCanvas';
 import { layoutCanvasLines, type CanvasTextRun, type CanvasTextLine } from '../../text/CanvasTextLayout';
 export type { CanvasTextRun, CanvasTextRun as CrispTextRun, CanvasTextLine };
 
+export interface CrispFontMeta {
+    readonly family?: string;
+    readonly weight?: number;
+    readonly lineHeightRatio?: number;
+}
+
 export interface CrispTextSpec {
     runs: CanvasTextRun[];
     fontSize: number;
@@ -16,7 +22,13 @@ export interface CrispTextSpec {
     ellipsis?: boolean;
     serif?: boolean;
     bold?: boolean;
+    fontFamily?: string;
+    fontWeight?: number;
+    /** 零重排矢量打字机：按完整文本排版固定断行与宽高，仅绘制前 N 个 Unicode 字符（不传 = 全绘） */
+    visibleChars?: number;
     shadow?: boolean;
+    strokeColor?: number;
+    strokeWidth?: number;
     dpr: number;
 }
 
@@ -24,6 +36,8 @@ export interface CrispTextEntry {
     texture: Texture2D;
     width: number;
     height: number;
+    padX: number;
+    padY: number;
 }
 
 const DEFAULT_SANS_STACK = '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
@@ -33,6 +47,15 @@ function resolveFontStack(varName: string, fallback: string): string {
     if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return fallback;
     const v = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
     return v || fallback;
+}
+
+function resolveCustomFamily(family: string | undefined, fallback: string): string {
+    if (!family) return fallback;
+    const trimmed = family.trim();
+    if (!trimmed) return fallback;
+    const varMatch = /^var\(\s*(--[^,\s)]+)/.exec(trimmed);
+    if (varMatch) return resolveFontStack(varMatch[1], fallback);
+    return trimmed;
 }
 
 /**
@@ -48,6 +71,7 @@ export class TextTextureCache {
     private readonly maxEntries: number;
 
     private fontEpoch = 0;
+    private readonly onFontsLoadingDone: ((ev: Event) => void) | null = null;
 
     constructor(maxEntries = 320) {
         this.maxEntries = maxEntries;
@@ -56,12 +80,22 @@ export class TextTextureCache {
             c.width = 4;
             c.height = 4;
             this.measureCtx = c.getContext('2d');
-            if (document.fonts && typeof document.fonts.ready?.then === 'function') {
-                void document.fonts.ready.then(() => {
+            if (document.fonts) {
+                const bumpFonts = () => {
                     this.fontEpoch++;
                     this.opticalOffsetCache.clear();
-                    this.dispose();
-                });
+                    this.clearTextures();
+                };
+                if (typeof document.fonts.ready?.then === 'function') {
+                    void document.fonts.ready.then(bumpFonts);
+                }
+                if (typeof document.fonts.addEventListener === 'function') {
+                    this.onFontsLoadingDone = (ev: Event) => {
+                        const faces = (ev as { fontfaces?: readonly unknown[] }).fontfaces;
+                        if (!faces || faces.length > 0) bumpFonts();
+                    };
+                    document.fonts.addEventListener('loadingdone', this.onFontsLoadingDone);
+                }
             }
         } else {
             this.measureCtx = null;
@@ -77,17 +111,19 @@ export class TextTextureCache {
         return this.fontEpoch;
     }
 
-    private fontCss(size: number, serif?: boolean, bold?: boolean): string {
-        const stack = serif
+    private fontCss(size: number, serif?: boolean, bold?: boolean, fontFamily?: string, fontWeight?: number): string {
+        const defaultStack = serif
             ? resolveFontStack('--ui-font-serif', DEFAULT_SERIF_STACK)
             : resolveFontStack('--ui-font-sans', DEFAULT_SANS_STACK);
-        return `${bold ? '700 ' : '600 '}${size}px ${stack}`;
+        const stack = resolveCustomFamily(fontFamily, defaultStack);
+        const weight = fontWeight && fontWeight > 0 ? fontWeight : (bold ? 700 : 600);
+        return `${weight} ${size}px ${stack}`;
     }
 
     /** 测量与绘制共用同一套 CSS 字体和断行逻辑。 */
-    layout(spec: Omit<CrispTextSpec, 'align' | 'shadow' | 'dpr'>) {
+    layout(spec: Omit<CrispTextSpec, 'align' | 'shadow' | 'dpr' | 'visibleChars'>) {
         const ctx = this.measureCtx!;
-        const font = this.fontCss(spec.fontSize, spec.serif, spec.bold);
+        const font = this.fontCss(spec.fontSize, spec.serif, spec.bold, spec.fontFamily, spec.fontWeight);
         ctx.font = font;
         const lines = layoutCanvasLines(
             spec.runs,
@@ -130,7 +166,10 @@ export class TextTextureCache {
 
     private makeKey(spec: CrispTextSpec): string {
         const runsKey = spec.runs.map((r) => `${r.color.toString(16)}:${r.text}`).join('\x01');
-        return `${this.fontEpoch}|${spec.fontSize}|${spec.maxWidth}|${spec.maxLines ?? 0}|${spec.ellipsis === false ? 0 : 1}|${spec.align}|${spec.lineHeight}|${spec.lineSpacing}|${spec.serif ? 1 : 0}|${spec.bold ? 1 : 0}|${spec.shadow ? 1 : 0}|${spec.dpr.toFixed(2)}|${runsKey}`;
+        const sw = spec.strokeWidth && spec.strokeWidth > 0 ? spec.strokeWidth.toFixed(2) : '0';
+        const sc = sw !== '0' ? (spec.strokeColor ?? 0).toString(16) : '0';
+        const vc = spec.visibleChars !== undefined && spec.visibleChars >= 0 ? Math.floor(spec.visibleChars) : -1;
+        return `${this.fontEpoch}|${spec.fontSize}|${spec.fontFamily ?? ''}|${spec.fontWeight ?? 0}|${vc}|${spec.maxWidth}|${spec.maxLines ?? 0}|${spec.ellipsis === false ? 0 : 1}|${spec.align}|${spec.lineHeight}|${spec.lineSpacing}|${spec.serif ? 1 : 0}|${spec.bold ? 1 : 0}|${spec.shadow ? 1 : 0}|${sw}:${sc}|${spec.dpr.toFixed(2)}|${runsKey}`;
     }
 
     /**
@@ -158,12 +197,14 @@ export class TextTextureCache {
 
     private render(spec: CrispTextSpec): CrispTextEntry {
         const { font, lines, width, height, lineHeight, lineStep } = this.layout(spec);
-        const padX = spec.shadow ? 2 : 1;
-        const padY = spec.shadow ? 2 : 1;
+        const strokeW = Math.max(0, spec.strokeWidth ?? 0);
+        const strokePad = strokeW > 0 ? Math.ceil(strokeW) + 1 : 0;
+        const padX = (spec.shadow ? 2 : 1) + strokePad;
+        const padY = (spec.shadow ? 2 : 1) + strokePad;
         const boxW = Math.max(1, width, spec.align === 'left' ? 0 : spec.maxWidth);
         const boxH = Math.max(1, height);
 
-        const dpr = Math.max(1, Math.min(3, spec.dpr));
+        const dpr = Math.max(1, Math.min(4, spec.dpr));
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(2, Math.ceil((boxW + padX * 2) * dpr));
         canvas.height = Math.max(2, Math.ceil((boxH + padY * 2) * dpr));
@@ -175,7 +216,10 @@ export class TextTextureCache {
         g.textAlign = 'left';
         const baselineFix = this.opticalDy(g, font);
 
+        let remaining = spec.visibleChars !== undefined && spec.visibleChars >= 0 ? Math.floor(spec.visibleChars) : Infinity;
+
         for (let i = 0; i < lines.length; i++) {
+            if (remaining <= 0) break;
             const line = lines[i];
             let x = padX;
             if (spec.align === 'center') x = padX + Math.max(0, (boxW - line.width) * 0.5);
@@ -183,22 +227,53 @@ export class TextTextureCache {
             const y = padY + i * lineStep + lineHeight * 0.5 + baselineFix;
 
             for (const sp of line.spans) {
-                if (spec.shadow) {
-                    const r = (sp.color >> 16) & 0xff;
-                    const gc = (sp.color >> 8) & 0xff;
-                    const b = sp.color & 0xff;
-                    // 深色墨字（如羊皮纸弹窗上的深棕/炭黑字）禁画黑影，彻底消除文字重影；
-                    // 浅色字仅加轻柔垂直底影，避免 (+1,+1) 斜向硬投影造成字形重影。
-                    const luma = (0.299 * r + 0.587 * gc + 0.114 * b) / 255;
-                    if (luma >= 0.45) {
-                        g.fillStyle = 'rgba(0, 0, 0, 0.36)';
-                        g.fillText(sp.text, x, y + 0.8);
+                if (remaining <= 0) break;
+                let drawText = sp.text;
+                if (remaining !== Infinity) {
+                    const cps = Array.from(sp.text);
+                    if (cps.length <= remaining) {
+                        remaining -= cps.length;
+                    } else {
+                        drawText = cps.slice(0, remaining).join('');
+                        remaining = 0;
                     }
                 }
+                if (!drawText) break;
+
+                const r = (sp.color >> 16) & 0xff;
+                const gc = (sp.color >> 8) & 0xff;
+                const b = sp.color & 0xff;
+                const luma = (0.299 * r + 0.587 * gc + 0.114 * b) / 255;
+
+                if (strokeW > 0) {
+                    g.shadowColor = 'transparent';
+                    g.shadowBlur = 0;
+                    g.shadowOffsetX = 0;
+                    g.shadowOffsetY = 0;
+                    g.lineJoin = 'round';
+                    g.lineCap = 'round';
+                    g.miterLimit = 2;
+                    g.lineWidth = Math.min(strokeW * 2, spec.fontSize * 0.28);
+                    g.strokeStyle = hexToCss(spec.strokeColor ?? 0x3b2818);
+                    g.strokeText(drawText, x, y);
+                } else if (spec.shadow && luma >= 0.78) {
+                    // 仅对无描边的纯白/极浅色文字（luma >= 0.78）使用原生柔化 shadowBlur（单次 fillText，零重影）
+                    g.shadowColor = 'rgba(48, 32, 16, 0.24)';
+                    g.shadowBlur = 1.6 * dpr;
+                    g.shadowOffsetX = 0;
+                    g.shadowOffsetY = 0.55 * dpr;
+                } else {
+                    g.shadowColor = 'transparent';
+                    g.shadowBlur = 0;
+                    g.shadowOffsetX = 0;
+                    g.shadowOffsetY = 0;
+                }
                 g.fillStyle = hexToCss(sp.color);
-                g.fillText(sp.text, x, y);
+                g.fillText(drawText, x, y);
                 x += sp.width;
             }
+            g.shadowColor = 'transparent';
+            g.shadowBlur = 0;
         }
 
         const base = new THREE.CanvasTexture(canvas);
@@ -211,13 +286,20 @@ export class TextTextureCache {
         const w = boxW + padX * 2;
         const h = boxH + padY * 2;
         const texture = new Texture2D(base, w, h);
-        return { texture, width: w, height: h };
+        return { texture, width: w, height: h, padX, padY };
     }
 
-    dispose(): void {
+    private clearTextures(): void {
         for (const entry of this.cache.values()) {
             entry.texture.dispose(true);
         }
         this.cache.clear();
+    }
+
+    dispose(): void {
+        if (this.onFontsLoadingDone && typeof document !== 'undefined' && typeof document.fonts?.removeEventListener === 'function') {
+            document.fonts.removeEventListener('loadingdone', this.onFontsLoadingDone);
+        }
+        this.clearTextures();
     }
 }

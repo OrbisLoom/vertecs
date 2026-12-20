@@ -1,5 +1,5 @@
-import type { ThemeTokens, StyleBox } from './ThemeTokens';
-import type { UIStyleRegistry, DeepPartial } from './StyleRegistry';
+import type { ThemeTokens, StyleBox, FontTokenSpec } from './ThemeTokens';
+import type { UIStyleRegistry, DeepPartial } from '../components/UIStyleRegistry';
 import { deepClone, deepMerge } from './mergeUtils';
 
 /**
@@ -129,7 +129,7 @@ export class Theme {
         return c;
     }
 
-    font(key: string): { fontId: string; size: number } {
+    font(key: string): FontTokenSpec {
         const f = this.tokens.fonts[key];
         if (!f) throw new Error(`[Theme] Font token not found: ${key}`);
         return f;

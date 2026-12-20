@@ -2,13 +2,14 @@ import type { Entity } from '../core/Entity';
 import type { EntityId } from '../core/types';
 import { UINodeComponent } from '../components/UINode';
 import { UIAnchorComponent } from '../components/UIAnchor';
+import { UIWorldAnchorComponent } from '../components/UIWorldAnchor';
 import { UILayoutComponent } from '../components/UILayout';
 import { UIStyleComponent } from '../components/UIStyle';
 import { UITextComponent } from '../components/UIText';
 import { UIImageComponent } from '../components/UIImage';
 import { UIButtonComponent } from '../components/UIButton';
 import { UIInteractComponent } from '../components/UIInteract';
-import { invalidateLayout, invalidateMeasure } from './invalidate';
+import { invalidateLayout, invalidateMeasure } from '../components/UINode';
 import { replaceChild, setButtonLabel, setNodeMax, setNodeSize, setNodeVisible } from './mutate';
 import { buildUI, destroyUI } from './builder';
 import { isUINodeDef } from './jsx';
@@ -179,6 +180,27 @@ export function patchUI(
         node.alpha = nextAlpha;
     }
 
+    const nextRot = next.rotation ?? 0;
+    if (node.rotation !== nextRot) {
+        node.rotation = nextRot;
+    }
+
+    const nextScale = next.scale ?? 1;
+    if (node.scale !== nextScale) {
+        node.scale = nextScale;
+    }
+
+    const nextSlot = next.slot ?? null;
+    if (node.slot !== nextSlot) {
+        node.slot = nextSlot;
+        invalidateLayout(w, entity.id, 'patch-slot');
+    }
+
+    const nextTransition = next.transition ?? null;
+    if (!sameValue(node.transition, nextTransition)) {
+        node.transition = nextTransition;
+    }
+
     const nextInteractive = next.interactive ?? hasInteractDef(next);
     if (node.interactive !== nextInteractive) {
         node.interactive = nextInteractive;
@@ -194,30 +216,74 @@ export function patchUI(
         invalidateLayout(w, entity.id, 'patch-scroll');
     }
 
-    // 2. Anchor
-    if (next.anchor) {
+    // 2. Anchor (world-anchored nodes remain detached from flex flow)
+    const wantAnchor = next.anchor ?? (next.worldAnchor ? { anchor: 'TOP_LEFT' as const, offsetX: 0, offsetY: 0 } : undefined);
+    if (wantAnchor) {
         let a = entity.getComponent(UIAnchorComponent);
         if (!a) {
             a = new UIAnchorComponent({
-                anchor: next.anchor.anchor,
-                offsetX: next.anchor.offsetX,
-                offsetY: next.anchor.offsetY,
+                anchor: wantAnchor.anchor,
+                offsetX: wantAnchor.offsetX,
+                offsetY: wantAnchor.offsetY,
             });
             entity.addComponent(a);
             invalidateLayout(w, entity.id, 'patch-anchor-add');
         } else {
-            const ox = next.anchor.offsetX ?? 0;
-            const oy = next.anchor.offsetY ?? 0;
-            if (a.anchor !== next.anchor.anchor || a.offsetX !== ox || a.offsetY !== oy) {
-                a.anchor = next.anchor.anchor;
+            const ox = wantAnchor.offsetX ?? 0;
+            const oy = wantAnchor.offsetY ?? 0;
+            if (a.anchor !== wantAnchor.anchor || a.offsetX !== ox || a.offsetY !== oy) {
+                a.anchor = wantAnchor.anchor;
                 a.offsetX = ox;
                 a.offsetY = oy;
                 invalidateLayout(w, entity.id, 'patch-anchor');
             }
         }
-    } else if (prev.anchor) {
+    } else if (prev.anchor || prev.worldAnchor) {
         entity.removeComponent(UIAnchorComponent);
         invalidateLayout(w, entity.id, 'patch-anchor-remove');
+    }
+
+    // 2.5 WorldAnchor (sub-pixel 3D projection without layout invalidation)
+    if (next.worldAnchor) {
+        const wa = next.worldAnchor;
+        let comp = entity.getComponent(UIWorldAnchorComponent);
+        if (!comp) {
+            entity.addComponent(new UIWorldAnchorComponent(wa));
+        } else {
+            if (wa.position) {
+                comp.position[0] = wa.position[0];
+                comp.position[1] = wa.position[1];
+                comp.position[2] = wa.position[2];
+            }
+            comp.target = wa.target ?? null;
+            if (wa.offset) {
+                comp.offset[0] = wa.offset[0];
+                comp.offset[1] = wa.offset[1];
+                comp.offset[2] = wa.offset[2];
+            } else {
+                comp.offset[0] = comp.offset[1] = comp.offset[2] = 0;
+            }
+            if (wa.pivot) {
+                comp.pivot[0] = wa.pivot[0];
+                comp.pivot[1] = wa.pivot[1];
+            } else {
+                comp.pivot[0] = 0.5;
+                comp.pivot[1] = 1.0;
+            }
+            if (wa.screenOffset) {
+                comp.screenOffset[0] = wa.screenOffset[0];
+                comp.screenOffset[1] = wa.screenOffset[1];
+            } else {
+                comp.screenOffset[0] = comp.screenOffset[1] = 0;
+            }
+            comp.clamp = wa.clamp ?? null;
+            comp.hideBehindCamera = wa.hideBehindCamera ?? true;
+            comp.hideOutsideViewport = wa.hideOutsideViewport ?? true;
+            comp.viewportMargin = wa.viewportMargin ?? 0;
+            comp.enabled = wa.enabled ?? true;
+        }
+    } else if (prev.worldAnchor) {
+        entity.removeComponent(UIWorldAnchorComponent);
     }
 
     // 3. Layout (panel / hbox / vbox / explicit)
@@ -312,6 +378,10 @@ export function patchUI(
             if (t.richText !== nextRich) {
                 t.richText = nextRich;
                 t._contentDirty = true;
+            }
+            const nextVisChars = next.visibleChars ?? null;
+            if (t.visibleChars !== nextVisChars) {
+                t.visibleChars = nextVisChars;
             }
         }
     } else if (next.type === 'image') {

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { World } from '../src/core/World';
 import { createSceneHost } from '../src/renderer/host/SceneHost';
-import { createUIHost, UI_HOST } from '../src/ui/UIHost';
+import { createCameraWorldProjector, createUIHost, UI_HOST } from '../src/ui/UIHost';
 
 function createMockRenderer(width = 1280, height = 720): THREE.WebGLRenderer {
     return {
@@ -107,5 +107,54 @@ describe('UIHost', () => {
         expect(uiHost.height).toBe(360);
 
         uiHost.dispose();
+    });
+
+    it('projects floating-origin 3D coordinates and gates Pass 2 via pass2Enabled', () => {
+        const renderer = createMockRenderer(1280, 720);
+        const sceneHost = createSceneHost({ renderer });
+        const world = new World();
+        const container = createMockContainer(1280, 720);
+        const uiHost = createUIHost(world, container, {
+            sceneHost,
+            renderViaSceneHost: true,
+            domBridge: false,
+        });
+
+        const cam = new THREE.OrthographicCamera(-10, 10, 5, -5, 0.1, 100);
+        cam.position.set(0, 0, 10);
+        cam.lookAt(0, 0, 0);
+        cam.updateProjectionMatrix();
+        cam.updateMatrixWorld(true);
+
+        const originOffset = { x: 1024, y: 0, z: -2048 };
+        uiHost.setWorldCamera(cam, { getOriginOffset: () => originOffset });
+        world.update(1 / 60);
+
+        const logical = uiHost.projectWorldToLogical(1024, 0, -2048);
+        const css = uiHost.projectWorldToCss(1024, 0, -2048);
+        expect(logical).not.toBeNull();
+        expect(logical!.inFront).toBe(true);
+        expect(logical!.x).toBeCloseTo(320, 6);
+        expect(logical!.y).toBeCloseTo(180, 6);
+        expect(css!.x).toBeCloseTo(640, 6);
+        expect(css!.y).toBeCloseTo(360, 6);
+
+        const direct = createCameraWorldProjector(cam, { getOriginOffset: () => originOffset });
+        const out = { nx: 0, ny: 0, ndcZ: 0 };
+        expect(direct.project(1034, 5, -2048, out)).toBe(true);
+        expect(out.nx).toBeCloseTo(1, 6);
+        expect(out.ny).toBeCloseTo(0, 6);
+
+        const renderSpy = vi.spyOn(uiHost.stage2d, 'render');
+        uiHost.pass2Enabled = false;
+        sceneHost.renderFrame(0.016, 0.016);
+        expect(renderSpy).not.toHaveBeenCalled();
+
+        uiHost.pass2Enabled = true;
+        sceneHost.renderFrame(0.032, 0.016);
+        expect(renderSpy).toHaveBeenCalledTimes(1);
+
+        uiHost.dispose();
+        sceneHost.dispose();
     });
 });

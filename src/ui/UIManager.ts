@@ -10,17 +10,18 @@ import type { FontManager } from '../text/FontManager';
 import type { AssetLoader } from '../renderer/AssetLoader';
 import type { RenderLayerManager } from '../renderer/RenderLayer';
 import type { UIInputSource } from '../input/UIInputSource';
-import { UIContentReconcileSystem } from '../systems/UIContentReconcileSystem';
-import { UIStyleReconcileSystem } from '../systems/UIStyleReconcileSystem';
-import { UIMeasureSystem, type MeasureText } from '../systems/UIMeasureSystem';
-import { UILayoutSystem } from '../systems/UILayoutSystem';
-import { UIInputSystem } from '../systems/UIInputSystem';
-import { UIRenderSyncSystem } from '../systems/UIRenderSyncSystem';
-import { NineSliceRenderSystem } from '../systems/NineSliceRenderSystem';
+import { UIContentReconcileSystem } from './systems/UIContentReconcileSystem';
+import { UIStyleReconcileSystem } from './systems/UIStyleReconcileSystem';
+import { UIMeasureSystem, type MeasureText } from './systems/UIMeasureSystem';
+import { UILayoutSystem } from './systems/UILayoutSystem';
+import { UIWorldProjectionSystem, type UIWorldProjector } from './systems/UIWorldProjectionSystem';
+import { UIInputSystem } from './systems/UIInputSystem';
+import { UIRenderSyncSystem } from './systems/UIRenderSyncSystem';
+import { NineSliceRenderSystem } from './systems/NineSliceRenderSystem';
 import { InputSystem } from '../systems/InputSystem';
 import { buildUI, destroyUI } from './builder';
 import { UINodeComponent } from '../components/UINode';
-import { invalidateMeasure } from './invalidate';
+import { invalidateMeasure } from '../components/UINode';
 import type { UINodeDef } from './UIDef';
 
 export interface UIManagerOptions {
@@ -73,6 +74,7 @@ export class UIManager {
     private styleReconcile!: UIStyleReconcileSystem;
     private measure!: UIMeasureSystem;
     private layout!: UILayoutSystem;
+    private worldProjection!: UIWorldProjectionSystem;
     private renderSync!: UIRenderSyncSystem;
     private nineSlice!: NineSliceRenderSystem;
     private uiInput!: UIInputSystem;
@@ -113,8 +115,10 @@ export class UIManager {
         this.layout = new UILayoutSystem({
             screenWidth: this.logicalWidth,
             screenHeight: this.logicalHeight,
+            theme: this.theme,
             remeasure: () => this.measure.update(),
         });
+        this.worldProjection = new UIWorldProjectionSystem(this.logicalWidth, this.logicalHeight);
         this.renderSync = new UIRenderSyncSystem(this.theme, this.textManager, this.assets);
         this.nineSlice = new NineSliceRenderSystem(this.theme, this.assets, this.layerManager);
         this.cleanupInput = new InputSystem(this.inputSource);
@@ -125,6 +129,7 @@ export class UIManager {
         this.world.addSystem(this.styleReconcile,    SystemPhase.PRE_RENDER,  -100);
         this.world.addSystem(this.measure,           SystemPhase.PRE_RENDER,  -50);
         this.world.addSystem(this.layout,            SystemPhase.PRE_RENDER,   0);
+        this.world.addSystem(this.worldProjection,   SystemPhase.PRE_RENDER,   20);
         // 槽位重建在 PRE_RENDER 中完成布局后，渲染前同步鼠标下方的视觉 hover，避免次帧闪一下
         const syncHoverSys = new (class extends System {
             constructor(private readonly input: UIInputSystem) { super(); }
@@ -169,6 +174,7 @@ export class UIManager {
         this.theme = theme;
         this.styleReconcile.setTheme(theme);
         this.measure.setTheme(theme);
+        this.layout.setTheme(theme);
         this.renderSync.setTheme(theme);
         this.nineSlice.setTheme(theme);
     }
@@ -177,6 +183,12 @@ export class UIManager {
         this.logicalWidth = w;
         this.logicalHeight = h;
         this.layout.setScreenSize(w, h);
+        this.worldProjection.setScreenSize(w, h);
+    }
+
+    /** 绑定 3D→2D 世界空间 UI 投影器（由 `UIWorldProjectionSystem` 每帧在 `PRE_RENDER +20` 统一投影） */
+    setWorldProjector(projector: UIWorldProjector | null): void {
+        this.worldProjection.setProjector(projector);
     }
 
     /** 立即同步一次脏树布局（供世界锚定浮卡在 PRE_RENDER 中更新偏移后同帧落地，防首帧 (0,0) 闪现） */

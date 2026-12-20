@@ -7,15 +7,15 @@ import { FontManager, type GlyphMetrics } from '../text/FontManager';
 import { TextEffectRegistry } from '../text/TextEffects';
 import { parseRichText, runsToTokens, type TextStyle, type TextToken } from '../text/RichTextParser';
 import { layoutText, type LayoutOptions } from '../text/TextLayout';
-import { createDefaultRenderState, resetRenderState, blendTint, type RenderState } from '../effects/RenderState';
+import { createDefaultRenderState, resetRenderState, blendTint, type RenderState } from '../modifiers/RenderState';
 import type { AssetLoader } from '../renderer/AssetLoader';
 import { LayerGroup, type RenderLayerManager } from '../renderer/RenderLayer';
 import type { EntityId } from '../core/types';
 import { ThreeSprite } from '../renderer/three2d/ThreeSprite';
 import { EMPTY_TEXTURE, type Texture2D } from '../renderer/three2d/Texture2D';
-import { TextTextureCache, type CrispTextSpec } from '../renderer/three2d/TextTextureCache';
+import { TextTextureCache, type CrispTextSpec, type CrispFontMeta } from '../renderer/three2d/TextTextureCache';
 import { UINodeComponent } from '../components/UINode';
-import { invalidateMeasure } from '../ui/invalidate';
+import { invalidateMeasure } from '../components/UINode';
 
 interface EntitySprites {
     container: LayerGroup;
@@ -158,7 +158,7 @@ export class TextRenderSystem extends System {
         return tokens;
     }
 
-    private crispSpec(tokens: readonly TextToken[], options: LayoutOptions) {
+    private crispSpec(tokens: readonly TextToken[], options: LayoutOptions, fontMeta?: CrispFontMeta) {
         if (!this.crispCache?.available || options.letterSpacing !== 0) return null;
         const first = tokens[0];
         if (first?.type !== 'text') return null;
@@ -170,18 +170,25 @@ export class TextRenderSystem extends System {
             runs.push({ text: token.text, color: token.style.color });
         }
         const font = this.fontManager.has(fontId) ? this.fontManager.get(fontId) : null;
+        const explicitRatio = fontMeta?.lineHeightRatio && fontMeta.lineHeightRatio > 0 ? fontMeta.lineHeightRatio : 0;
+        const explicitWeight = fontMeta?.weight && fontMeta.weight > 0 ? fontMeta.weight : 0;
+        const explicitFamily = fontMeta?.family ? fontMeta.family : undefined;
         return {
             runs, fontSize, maxWidth: options.maxWidth, lineSpacing: options.lineSpacing,
-            lineHeight: font ? font.lineHeight * fontSize / font.baseSize : fontSize * 1.3,
+            lineHeight: explicitRatio > 0
+                ? fontSize * explicitRatio
+                : (font ? font.lineHeight * fontSize / font.baseSize : fontSize * 1.3),
             maxLines: options.maxLines ?? 0,
             ellipsis: options.ellipsis ?? true,
-            serif: this.opts.isSerifFont?.(fontId, fontSize) ?? fontSize >= 18,
-            bold: bold || fontSize >= 16,
-        } satisfies Omit<CrispTextSpec, 'align' | 'shadow' | 'dpr'>;
+            fontFamily: explicitFamily,
+            fontWeight: explicitWeight || undefined,
+            serif: explicitFamily ? false : (this.opts.isSerifFont?.(fontId, fontSize) ?? fontSize >= 18),
+            bold: explicitWeight > 0 ? explicitWeight >= 700 : (bold || fontSize >= 16),
+        } satisfies Omit<CrispTextSpec, 'align' | 'shadow' | 'dpr' | 'visibleChars'>;
     }
 
-    measure(tokens: readonly TextToken[], options: LayoutOptions) {
-        const spec = this.crispSpec(tokens, options);
+    measure(tokens: readonly TextToken[], options: LayoutOptions, fontMeta?: CrispFontMeta) {
+        const spec = this.crispSpec(tokens, options, fontMeta);
         if (!spec) return null;
         const { width, height } = this.crispCache!.layout(spec);
         return { width, height };
@@ -220,7 +227,13 @@ export class TextRenderSystem extends System {
         const entry = this.ensureEntry(entityId, text);
         this.layerManager.get(entry.layerKey)?.markDirty();
 
-        const spec = this.world.getEntity(entityId)?.hasComponent(TypewriterComponent) ? null : this.crispSpec(tokens, text);
+        const spec = this.world.getEntity(entityId)?.hasComponent(TypewriterComponent)
+            ? null
+            : this.crispSpec(tokens, text, {
+                family: text.fontFamily || undefined,
+                weight: text.fontWeight || undefined,
+                lineHeightRatio: text.lineHeightRatio || undefined,
+            });
         if (spec) {
             entry.mode = 'crisp';
             for (const sp of entry.charSprites) sp.visible = false;
@@ -229,7 +242,10 @@ export class TextRenderSystem extends System {
             const cached = this.crispCache!.getOrCreate({
                 ...spec,
                 align: text.align,
+                visibleChars: text.visibleChars >= 0 ? text.visibleChars : undefined,
                 shadow: true,
+                strokeColor: text.strokeColor,
+                strokeWidth: text.strokeWidth,
                 dpr,
             });
 
@@ -240,9 +256,9 @@ export class TextRenderSystem extends System {
                 } else {
                     entry.crispSprite.setTexture(cached.texture);
                 }
-                // TextTextureCache.render(shadow: true) 四周留 padX=2, padY=2 投影安全区，必须回退 -2 对齐布局框
-                entry.crispSprite.x = -2;
-                entry.crispSprite.y = -2;
+                // TextTextureCache.render 四周留 padX, padY 投影/描边安全区，精确回退对齐布局框
+                entry.crispSprite.x = -(cached.padX ?? 2);
+                entry.crispSprite.y = -(cached.padY ?? 2);
                 entry.crispSprite.setSize(cached.width, cached.height);
                 entry.crispSprite.tint = 0xffffff;
                 const crispVis = text.visible && text.text.length > 0;
@@ -346,12 +362,12 @@ export class TextRenderSystem extends System {
         }
         const tw = entity?.getComponent(TypewriterComponent);
         const layout = text._layout;
-        const hasAnim = Boolean(tw || ft) || layout.lines.some((ln) => ln.chars.some((ch) => ch.style.effects.length > 0));
+        const hasAnim = Boolean(tw || ft || text.visibleChars >= 0) || layout.lines.some((ln) => ln.chars.some((ch) => ch.style.effects.length > 0));
         if (!dirty && !hasAnim && entry.lastAlpha === text.alpha * floatAlpha) return;
         entry.lastAlpha = text.alpha * floatAlpha;
         this.layerManager.get(entry.layerKey)?.markDirty();
 
-        const visibleChars = tw ? tw.visibleChars : Infinity;
+        const visibleChars = tw ? tw.visibleChars : (text.visibleChars >= 0 ? text.visibleChars : Infinity);
         const s = this._state;
         let spriteIdx = 0;
 

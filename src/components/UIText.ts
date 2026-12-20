@@ -34,6 +34,8 @@ export class UITextComponent extends Component {
     maxLines = 0;
     /** 配合 maxLines 超出时末尾显示省略号 '…'（默认 true） */
     ellipsis = true;
+    /** 零重排打字机可见字符数（`null` = 全部显示；`>= 0` = 按完整文本排版锁定断行，仅渐显前 N 个字符） */
+    visibleChars: number | null = null;
 
     /**
      * 内容脏标 —— text/textKey/params 变过需要重测尺寸
@@ -51,6 +53,7 @@ export class UITextComponent extends Component {
         maxWidth?: number;
         maxLines?: number;
         ellipsis?: boolean;
+        visibleChars?: number | null;
     } = {}) {
         super();
         this.textKey = options.textKey ?? null;
@@ -62,6 +65,7 @@ export class UITextComponent extends Component {
         this.maxWidth = options.maxWidth ?? 0;
         this.maxLines = options.maxLines ?? 0;
         this.ellipsis = options.ellipsis ?? true;
+        this.visibleChars = options.visibleChars ?? null;
     }
 
     /** 改带色文字段：内容（含颜色）变了才置脏 */

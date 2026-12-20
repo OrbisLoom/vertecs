@@ -1,3 +1,4 @@
+import type { World } from '../core/World';
 import { Component } from '../core/Component';
 import type { EntityId } from '../core/types';
 import type { FlexAlign } from './UILayout';
@@ -10,6 +11,18 @@ export interface UIEdges {
     right: number;
     bottom: number;
     left: number;
+}
+
+/** 节点进场/显隐后处理微动效参数（纯视觉合成变换，零布局重排、零碰撞框漂移） */
+export interface UITransitionSpec {
+    /** 挂载或从隐藏切为可见时的起始缩放（例如 `0.94` -> `1`） */
+    readonly enterScale?: number;
+    /** 挂载或从隐藏切为可见时的起始纵向偏移（逻辑像素，例如 `10` -> `0`） */
+    readonly enterOffsetY?: number;
+    /** 挂载或从隐藏切为可见时的起始透明度（例如 `0` -> `1`） */
+    readonly enterAlpha?: number;
+    /** 过渡时长（秒，默认 `0.16`） */
+    readonly duration?: number;
 }
 
 function edges(partial?: Partial<UIEdges>): UIEdges {
@@ -72,6 +85,16 @@ export class UINodeComponent extends Component {
 
     /** UI 语义 alpha（独立于 RenderModifier） */
     alpha: number;
+    /** 叠加祖先透明度与进场过渡后的合成视觉透明度（渲染器读取） */
+    _visualAlpha: number = 1;
+    /** 节点视觉微旋转角（弧度，顺时针为正，绕节点自身布局中心旋转，不触发重排） */
+    rotation: number = 0;
+    /** 节点视觉均匀缩放系数（默认 1，绕节点自身布局中心缩放，不触发重排） */
+    scale: number = 1;
+    /** 绑定到父节点皮肤 `StyleBox.slots[slot]` 的命名插槽（充当 2D UI 原画的 `Data Socket`） */
+    slot: string | null = null;
+    /** 节点挂载或切为可见时的平滑进场视觉过渡配置 */
+    transition: UITransitionSpec | null = null;
 
     /** 尺寸下限（设计像素，含 padding；对 auto / fill / % 生效） */
     min: { w?: number; h?: number } | null = null;
@@ -142,6 +165,10 @@ export class UINodeComponent extends Component {
         zIndex?: number;
         visible?: boolean;
         alpha?: number;
+        rotation?: number;
+        scale?: number;
+        slot?: string;
+        transition?: UITransitionSpec;
         min?: { w?: number; h?: number };
         max?: { w?: number; h?: number };
         flexGrow?: number;
@@ -164,6 +191,11 @@ export class UINodeComponent extends Component {
         this.zIndex = options.zIndex ?? 0;
         this.visible = options.visible ?? true;
         this.alpha = options.alpha ?? 1;
+        this._visualAlpha = this.alpha;
+        this.rotation = options.rotation ?? 0;
+        this.scale = options.scale ?? 1;
+        this.slot = options.slot ?? null;
+        this.transition = options.transition ?? null;
         this.min = options.min ?? null;
         this.max = options.max ?? null;
         this.flexGrow = options.flexGrow;
@@ -200,5 +232,47 @@ export class UINodeComponent extends Component {
             this._layoutDirty = true;
             this._measureDirty = true;
         }
+    }
+}
+
+/**
+ * 失效辅助函数 —— 任何 pre-render system 都可调
+ *
+ * 参考 design.md §11.4 和 §7.6
+ *
+ * 语义：
+ *   - invalidateMeasure：本节点需要重测 intrinsic 尺寸
+ *     → 父 _layoutDirty（父的 flex 分配可能因我尺寸变化而变）
+ *   - invalidateLayout：本节点需要重排 computedW/H + local 位置
+ *     → 冒泡父 _layoutDirty 直到根
+ *
+ * reason：来源标记，写入 UINode._lastInvalidation 供 DebugInspector 显示
+ */
+
+function getFrameIndex(world: World): number {
+    return (world as unknown as { frameIndex?: number }).frameIndex ?? 0;
+}
+
+export function invalidateMeasure(world: World, entityId: EntityId, reason: string = 'unknown'): void {
+    const node = world.getEntity(entityId)?.getComponent(UINodeComponent);
+    if (!node) return;
+    if (!node._measureDirty) {
+        node._measureDirty = true;
+        node._lastInvalidation = { reason, frame: getFrameIndex(world) };
+    }
+    // 父的布局可能因为孩子 intrinsic 变化而需要重新分配
+    if (node.parentId !== null) {
+        invalidateLayout(world, node.parentId, `child-measure:${reason}`);
+    }
+}
+
+export function invalidateLayout(world: World, entityId: EntityId, reason: string = 'unknown'): void {
+    const node = world.getEntity(entityId)?.getComponent(UINodeComponent);
+    if (!node) return;
+    if (node._layoutDirty) return;   // 已脏，避免重复冒泡
+    node._layoutDirty = true;
+    node._lastInvalidation = { reason, frame: getFrameIndex(world) };
+    if (node.parentId !== null) {
+        invalidateLayout(world, node.parentId, `child-layout:${reason}`);
     }
 }

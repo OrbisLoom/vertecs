@@ -12,6 +12,11 @@ import { UIAnchorComponent, type Anchor } from '../components/UIAnchor';
 import { UITextComponent } from '../components/UIText';
 import { UIImageComponent } from '../components/UIImage';
 import { UIButtonComponent } from '../components/UIButton';
+import { UIPanelComponent } from '../components/UIPanel';
+import { UIStyleComponent } from '../components/UIStyle';
+import type { UIButtonStyle, UIPanelStyle } from '../components/UIStyleRegistry';
+import type { Theme } from './Theme';
+import type { UISlotRect } from './ThemeTokens';
 import type { LayoutNode, Size, Anchor9 } from './layout';
 
 const ANCHOR: Record<Anchor, Anchor9> = {
@@ -24,6 +29,26 @@ const size = (s: UISize): Size => (s === 'auto' ? 'hug' : s);
 
 function hasMargin(m: UINodeComponent['margin']): boolean {
     return m.top !== 0 || m.right !== 0 || m.bottom !== 0 || m.left !== 0;
+}
+
+export function resolveChildSlotRect(
+    parentEntity: Entity | undefined,
+    childNode: UINodeComponent,
+    theme?: Theme,
+): UISlotRect | undefined {
+    if (!childNode.slot || !parentEntity || !theme) return undefined;
+    const pStyle = parentEntity.getComponent(UIStyleComponent);
+    if (!pStyle?._resolved) return undefined;
+    let bgKey = '';
+    if (parentEntity.hasComponent(UIButtonComponent)) {
+        const btn = parentEntity.getComponent(UIButtonComponent)!;
+        bgKey = btn._currentBgKey ?? (pStyle._resolved as UIButtonStyle).background.normal;
+    } else if (parentEntity.hasComponent(UIPanelComponent)) {
+        bgKey = (pStyle._resolved as UIPanelStyle).background;
+    }
+    if (!bgKey) return undefined;
+    const box = theme.tokens.styleBoxes[bgKey];
+    return box?.slots?.[childNode.slot];
 }
 
 /** 节点自身的布局属性（不含子节点、不含内容） */
@@ -115,7 +140,7 @@ export function textWrapWidth(node: UINodeComponent, text: UITextComponent, oute
 /**
  * 测量用的浅层节点：子节点按"已量好的固定块"代入（它们的 intrinsic 已含 padding），算自己的 hug 尺寸。
  */
-export function shallowNode(world: World, e: Entity, n: UINodeComponent): LayoutNode {
+export function shallowNode(world: World, e: Entity, n: UINodeComponent, theme?: Theme): LayoutNode {
     const out = base(e, n);
     out.children = [];
     for (const cid of n.childrenIds) {
@@ -128,6 +153,7 @@ export function shallowNode(world: World, e: Entity, n: UINodeComponent): Layout
             margin: cb.margin,
             visible: cb.visible,
             anchor: cb.anchor,
+            slotRect: resolveChildSlotRect(e, c, theme),
             min: cb.min,
             max: cb.max,
             flexGrow: cb.flexGrow,
@@ -144,12 +170,14 @@ export function shallowNode(world: World, e: Entity, n: UINodeComponent): Layout
  * 布局用的整棵树。返回根 LayoutNode 和 LayoutNode → 实体 的对照。
  * 没有锚点的根节点 'auto' 视作 fill（引擎一直如此：没有父约束的根占满屏幕）；有锚点的根按内容 hug（弹出面板、气泡）。
  */
-export function treeOf(world: World, root: Entity): { node: LayoutNode; map: Map<LayoutNode, Entity> } {
+export function treeOf(world: World, root: Entity, theme?: Theme): { node: LayoutNode; map: Map<LayoutNode, Entity> } {
     const map = new Map<LayoutNode, Entity>();
-    const build = (e: Entity, isRoot: boolean): LayoutNode | null => {
+    const build = (e: Entity, isRoot: boolean, parentEntity?: Entity): LayoutNode | null => {
         const n = e.getComponent(UINodeComponent);
         if (!n) return null;
         const ln = base(e, n);
+        const slotRect = resolveChildSlotRect(parentEntity, n, theme);
+        if (slotRect) ln.slotRect = slotRect;
         if (isRoot && !ln.anchor) { if (ln.width === 'hug') ln.width = 'fill'; if (ln.height === 'hug') ln.height = 'fill'; }
         if (isLeafContent(e)) {
             const p = n.padding;
@@ -158,7 +186,7 @@ export function treeOf(world: World, root: Entity): { node: LayoutNode; map: Map
         const kids: LayoutNode[] = [];
         for (const cid of n.childrenIds) {
             const ce = world.getEntity(cid);
-            const k = ce ? build(ce, false) : null;
+            const k = ce ? build(ce, false, e) : null;
             if (k) kids.push(k);
         }
         if (kids.length) ln.children = kids;

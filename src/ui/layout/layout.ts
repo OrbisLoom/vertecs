@@ -40,6 +40,8 @@ export interface LayoutNode {
     margin?: Partial<Edges>;
     visible?: boolean;
     anchor?: { to: Anchor9; dx?: number; dy?: number };
+    /** 绑定到父皮肤 `StyleBox.slots` 的归一化插槽矩形（相对父外框 `[0..1]`） */
+    slotRect?: { x: number; y: number; w: number; h: number };
     layout?: FlexSpec;
     /** 叶子内容的自然尺寸（文字排版、图片），不含 padding；容器不填 */
     content?: { w: number; h: number };
@@ -156,8 +158,8 @@ export function measure(n: LayoutNode, memo = new Map<LayoutNode, { w: number; h
     if (n.content) { cw = n.content.w; ch = n.content.h; }
     const kids = (n.children ?? []).filter(shown);
     if (kids.length) {
-        const flex = n.layout ? kids.filter((k) => !k.anchor) : [];
-        const free = n.layout ? kids.filter((k) => k.anchor) : kids;
+        const flex = n.layout ? kids.filter((k) => !k.anchor && !k.slotRect) : [];
+        const free = n.layout ? kids.filter((k) => Boolean(k.anchor) && !k.slotRect) : kids.filter((k) => !k.slotRect);
         if (flex.length) {
             const L = n.layout!;
             const gap = L.gap ?? 0;
@@ -298,8 +300,8 @@ export function layoutTree(root: LayoutNode, avail: { w: number; h: number }, ex
     let x = 0, y = 0;
     if (root.anchor) {
         const [ax, ay] = ANCHOR[root.anchor.to];
-        x = Math.floor(avail.w * ax - w * ax + (root.anchor.dx ?? 0));
-        y = Math.floor(avail.h * ay - h * ay + (root.anchor.dy ?? 0));
+        x = Math.floor(avail.w * ax - w * ax) + (root.anchor.dx ?? 0);
+        y = Math.floor(avail.h * ay - h * ay) + (root.anchor.dy ?? 0);
     }
     place(root, { x, y, w, h }, memo, out, extents);
     return out;
@@ -330,12 +332,38 @@ function place(n: LayoutNode, box: Box, memo: Map<LayoutNode, { w: number; h: nu
         extents?.set(n, { contentW: n.scroll === 'x' ? cw : vw, contentH: n.scroll === 'y' ? ch : vh, viewW: vw, viewH: vh });
     }
     const at = (b: Box): Box => ({ x: b.x + sx, y: b.y + sy, w: b.w, h: b.h });
-    const flex = n.layout ? kids.filter((k) => !k.anchor) : [];
+    const flex = n.layout ? kids.filter((k) => !k.anchor && !k.slotRect) : [];
 
-    // 1. 脱离 flex 的绝对锚定节点 / 无 layout 容器子节点
+    // 1. 脱离 flex 的命名原画插槽（slotRect）、绝对锚定节点 / 无 layout 容器子节点
     for (const k of kids) {
         if (flex.includes(k)) continue;
         const km = mar(k);
+        if (k.slotRect) {
+            const sr = k.slotRect;
+            const slotX = Math.round(box.w * sr.x);
+            const slotY = Math.round(box.h * sr.y);
+            const slotW = Math.max(0, Math.round(box.w * sr.w));
+            const slotH = Math.max(0, Math.round(box.h * sr.h));
+            const innerW = Math.max(0, slotW - km.left - km.right);
+            const innerH = Math.max(0, slotH - km.top - km.bottom);
+            const autoFillW = !k.anchor && !k.content && k.width === 'hug';
+            const autoFillH = !k.anchor && !k.content && k.height === 'hug';
+            let w = autoFillW ? clampBounds(innerW, k.min?.w, k.max?.w) : resolveAxisSize(k, true, innerW, memo);
+            let h = autoFillH ? clampBounds(innerH, k.min?.h, k.max?.h) : resolveAxisSize(k, false, innerH, memo);
+            if (k.aspectRatio && k.aspectRatio > 0) {
+                if (k.height === 'hug' && !autoFillH) h = clampBounds(w / k.aspectRatio, k.min?.h, k.max?.h);
+                else if (k.width === 'hug' && !autoFillW) w = clampBounds(h * k.aspectRatio, k.min?.w, k.max?.w);
+            }
+            let x = slotX + km.left;
+            let y = slotY + km.top;
+            if (k.anchor) {
+                const [ax, ay] = ANCHOR[k.anchor.to];
+                x = slotX + Math.floor(innerW * ax - w * ax) + (k.anchor.dx ?? 0) + km.left;
+                y = slotY + Math.floor(innerH * ay - h * ay) + (k.anchor.dy ?? 0) + km.top;
+            }
+            place(k, at({ x, y, w, h }), memo, out, extents);
+            continue;
+        }
         const availW = k.width === 'fill' ? Math.max(0, iw - km.left - km.right) : iw;
         const availH = k.height === 'fill' ? Math.max(0, ih - km.top - km.bottom) : ih;
         let w = resolveAxisSize(k, true, availW, memo);
@@ -347,8 +375,8 @@ function place(n: LayoutNode, box: Box, memo: Map<LayoutNode, { w: number; h: nu
         let x = p.left + km.left, y = p.top + km.top;
         if (k.anchor) {
             const [ax, ay] = ANCHOR[k.anchor.to];
-            x = p.left + Math.floor(iw * ax - w * ax + (k.anchor.dx ?? 0)) + km.left;
-            y = p.top + Math.floor(ih * ay - h * ay + (k.anchor.dy ?? 0)) + km.top;
+            x = p.left + Math.floor(iw * ax - w * ax) + (k.anchor.dx ?? 0) + km.left;
+            y = p.top + Math.floor(ih * ay - h * ay) + (k.anchor.dy ?? 0) + km.top;
         }
         place(k, at({ x, y, w, h }), memo, out, extents);
     }

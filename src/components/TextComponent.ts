@@ -17,8 +17,18 @@ export class TextComponent extends Component {
     richText: boolean;
     /** 字号 */
     fontSize: number;
+    /** 可选语义矢量字体栈或 CSS 变量（如 `'var(--ui-font-display)'`） */
+    fontFamily: string = '';
+    /** 可选显式矢量字重（`0` = 自动按字号推导） */
+    fontWeight: number = 0;
+    /** 可选显式行高倍率（`0` = 按字体度量推导） */
+    lineHeightRatio: number = 0;
     /** 默认颜色 */
     color: number;
+    /** 可选外描边颜色（0xRRGGBB，strokeWidth > 0 时生效） */
+    strokeColor: number = 0;
+    /** 可选外描边半径（逻辑像素，0 = 无描边） */
+    strokeWidth: number = 0;
     /** 最大宽度（0=不换行） */
     maxWidth: number;
     /** 最大行数（0=不限） */
@@ -33,6 +43,8 @@ export class TextComponent extends Component {
     fontLineHeight = false;
     /** 整段文字的透明度（UI 节点的 alpha 同步过来：淡入淡出 / 飘字，doc 59 M5 F9） */
     alpha = 1;
+    /** 零重排打字机可见字符数（`-1` = 全部显示；`>= 0` = 按完整文本固定排版仅绘前 N 个字符） */
+    visibleChars: number = -1;
     /** 带色文字段（UI 文字用，doc 59 M3 E5）：不为 null 时代替 text / richText，不解析标记 */
     runs: ColorRun[] | null = null;
     /** runs 的比较键 */

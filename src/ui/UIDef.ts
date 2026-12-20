@@ -1,9 +1,10 @@
-import type { UIEdges, UISize, UIOverflow } from '../components/UINode';
+import type { UIEdges, UISize, UIOverflow, UITransitionSpec } from '../components/UINode';
 import type { FlexDirection, FlexJustify, FlexAlign } from '../components/UILayout';
 import type { Anchor } from '../components/UIAnchor';
+import type { UIWorldAnchorOptions } from '../components/UIWorldAnchor';
 import type { UIEventHandler } from '../components/UIInteract';
 import type { UIImageFit } from '../components/UIImage';
-import type { UIStyleRegistry, DeepPartial } from './StyleRegistry';
+import type { UIStyleRegistry, DeepPartial } from '../components/UIStyleRegistry';
 
 /** 基础节点定义字段（所有 UI 类型共享） */
 interface UINodeDefBase {
@@ -14,10 +15,20 @@ interface UINodeDefBase {
     padding?: Partial<UIEdges>;
     margin?: Partial<UIEdges>;
     anchor?: { anchor: Anchor; offsetX?: number; offsetY?: number };
+    /** 3D 世界空间锚点：由 `UIWorldProjectionSystem` (`PRE_RENDER +20`) 亚像素投影至屏幕，零布局重排 */
+    worldAnchor?: UIWorldAnchorOptions;
     layer?: string;
     zIndex?: number;
     visible?: boolean;
     alpha?: number;
+    /** 节点视觉微旋转角（弧度，顺时针为正，绕节点几何中心旋转） */
+    rotation?: number;
+    /** 节点视觉缩放系数（默认 1，绕节点几何中心缩放） */
+    scale?: number;
+    /** 绑定父级皮肤 `StyleBox.slots[slot]` 的命名插槽 */
+    slot?: string;
+    /** 节点挂载或切为可见时的平滑进场微动效 */
+    transition?: UITransitionSpec;
     interactive?: boolean;
     /** 挡不挡指针：不写 = 自动（可交互 / 按钮 / 有皮肤的面板挡）；false = 点击穿透（chip、toast） */
     blocksInput?: boolean;
@@ -80,6 +91,8 @@ export interface UITextDef extends UINodeDefBase {
     maxLines?: number;
     /** 超出 maxLines 时末尾显示省略号（默认 true） */
     ellipsis?: boolean;
+    /** 零重排矢量打字机可见字符数（按完整文本固定排版，仅绘制前 N 个字符） */
+    visibleChars?: number;
     align?: 'left' | 'center' | 'right';
     theme?: string;
     inline?: DeepPartial<UIStyleRegistry['text']>;

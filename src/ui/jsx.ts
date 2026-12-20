@@ -1,9 +1,10 @@
-import type { UIEdges, UISize, UIOverflow } from '../components/UINode';
+import type { UIEdges, UISize, UIOverflow, UITransitionSpec } from '../components/UINode';
 import type { FlexAlign, FlexDirection, FlexJustify } from '../components/UILayout';
 import type { Anchor } from '../components/UIAnchor';
+import type { UIWorldAnchorOptions } from '../components/UIWorldAnchor';
 import type { UIEventHandler } from '../components/UIInteract';
 import type { UIImageFit } from '../components/UIImage';
-import type { DeepPartial, UIStyleRegistry } from './StyleRegistry';
+import type { DeepPartial, UIStyleRegistry } from '../components/UIStyleRegistry';
 import type { UIButtonDef, UIImageDef, UINodeDef, UIPanelDef, UITextDef } from './UIDef';
 import type { BlueprintNode } from '../jsx/types';
 
@@ -37,12 +38,17 @@ export interface UIBaseJsxProps {
     padding?: UIEdgesInput;
     margin?: UIEdgesInput;
     anchor?: UIAnchorInput;
+    worldAnchor?: UIWorldAnchorOptions;
     offsetX?: number;
     offsetY?: number;
     layer?: string;
     zIndex?: number;
     visible?: boolean;
     alpha?: number;
+    rotation?: number;
+    scale?: number;
+    slot?: string;
+    transition?: UITransitionSpec;
     interactive?: boolean;
     blocksInput?: boolean;
     min?: { w?: number; h?: number };
@@ -103,6 +109,7 @@ export interface UITextJsxProps extends UIBaseJsxProps {
     maxWidth?: number;
     maxLines?: number;
     ellipsis?: boolean;
+    visibleChars?: number;
     align?: 'left' | 'center' | 'right';
     theme?: string;
     inline?: DeepPartial<UIStyleRegistry['text']>;
@@ -239,11 +246,16 @@ export function createUIElement(
 
     const anchor = normalizeAnchor(p.anchor, p.offsetX, p.offsetY);
     if (anchor !== undefined) base.anchor = anchor;
+    if (p.worldAnchor !== undefined) base.worldAnchor = p.worldAnchor;
 
     if (p.layer !== undefined) base.layer = p.layer;
     if (p.zIndex !== undefined) base.zIndex = p.zIndex;
     if (p.visible !== undefined) base.visible = p.visible;
     if (p.alpha !== undefined) base.alpha = p.alpha;
+    if (p.rotation !== undefined) base.rotation = p.rotation;
+    if (p.scale !== undefined) base.scale = p.scale;
+    if (p.slot !== undefined) base.slot = p.slot;
+    if (p.transition !== undefined) base.transition = p.transition;
     if (p.interactive !== undefined) base.interactive = p.interactive;
     if (p.blocksInput !== undefined) base.blocksInput = p.blocksInput;
 
@@ -331,6 +343,7 @@ export function createUIElement(
         if (p.maxWidth !== undefined) base.maxWidth = p.maxWidth;
         if (p.maxLines !== undefined) base.maxLines = p.maxLines;
         if (p.ellipsis !== undefined) base.ellipsis = p.ellipsis;
+        if (p.visibleChars !== undefined) base.visibleChars = p.visibleChars;
         if (p.align !== undefined) base.align = p.align;
         if (p.theme !== undefined) base.theme = p.theme;
         if (p.inline !== undefined) base.inline = p.inline;
