@@ -1,5 +1,5 @@
 import { System } from '../core/System';
-import type { WorldClock } from '../time/WorldClock';
+import type { WorldClock } from './WorldClock';
 
 /**
  * Drives `WorldClock.tick()` once per frame.

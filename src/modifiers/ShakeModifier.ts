@@ -1,5 +1,5 @@
-import { TimedModifier } from '../RenderModifier';
-import type { RenderState } from '../RenderState';
+import { TimedModifier } from './RenderModifier';
+import type { RenderState } from './RenderState';
 
 /** 抖动：position 随机偏移，逐渐衰减 */
 export class ShakeModifier extends TimedModifier {

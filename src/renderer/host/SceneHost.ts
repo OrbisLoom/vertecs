@@ -12,7 +12,7 @@ import {
 } from '../batching';
 import type { RenderFrameStats } from '../stage';
 import { createResourceKey, type ResourceKey } from '../../core/Resources';
-import { getCachedRect, invalidateCachedRect } from '../../input/viewport';
+import { getCachedRect, invalidateCachedRect } from '../../utils/viewport';
 import type { RenderBackendKind, WebGpuRendererLike } from './backends';
 
 export interface SceneGraphicsSettings {

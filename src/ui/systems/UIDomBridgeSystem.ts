@@ -1,9 +1,9 @@
-import { System } from '../core/System';
-import type { EntityId } from '../core/types';
-import type { TextManager } from '../text/TextManager';
+import { System } from '../../core/System';
+import type { EntityId } from '../../core/types';
+import type { TextManager } from '../../text/TextManager';
 import type { UIInputSystem } from './UIInputSystem';
-import { LAYER_ORDER } from '../ui/hitTest';
-import { collectUISemanticTree, type UISemanticNode } from '../ui/semanticTree';
+import { LAYER_ORDER } from '../hitTest';
+import { collectUISemanticTree, type UISemanticNode } from '../semanticTree';
 
 export type UIDomBridgeMode = 'dispatch' | 'passive';
 
@@ -178,7 +178,7 @@ export class UIDomBridgeSystem extends System {
         const seen = new Set<EntityId>();
         for (let i = 0; i < tree.length; i++) {
             const node = tree[i];
-            if (node.role === 'scroll') continue;
+            if (node.role !== 'button' && node.role !== 'text') continue;
             seen.add(node.entityId);
 
             let entry = this.mirrors.get(node.entityId);

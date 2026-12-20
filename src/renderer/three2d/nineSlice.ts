@@ -4,7 +4,7 @@
  * - repeat = 'stretch' | 'round' | '横 纵'（如 'stretch round' = 横拉伸纵平铺）；'none' = 不做九宫格（整张按目标尺寸画）。
  * - round：铺整块瓦片，块数 = max(1, round(目标长 / 源长))，再微调缩放让整数块刚好铺满。
  * - 目标比四角加起来还小时，四角按比例收缩（同 CSS）。
- * 纯函数，Pixi 那边（PixelNineSlice）照着摆 Sprite / TilingSprite。
+ * 纯函数，渲染层与 UI 层共用。
  */
 export type RepeatMode = 'stretch' | 'round';
 export interface SliceEdges { top: number; right: number; bottom: number; left: number }

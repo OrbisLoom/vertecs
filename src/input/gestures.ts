@@ -6,7 +6,7 @@
  * 鼠标：左键 = 手指；右键 = 长按；滚轮 = 缩放一档。
  */
 
-import { getCachedRect } from './viewport';
+import { getCachedRect } from '../utils/viewport';
 
 export interface GestureHandlers {
     /** 点（按下到抬起够短、几乎没动） */

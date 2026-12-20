@@ -1,5 +1,5 @@
-import { PersistentModifier } from '../RenderModifier';
-import type { RenderState } from '../RenderState';
+import { PersistentModifier } from './RenderModifier';
+import type { RenderState } from './RenderState';
 
 /** 色偏：持续的颜色覆盖（中毒绿、灼烧红） */
 export class TintModifier extends PersistentModifier {

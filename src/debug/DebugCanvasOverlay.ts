@@ -4,7 +4,7 @@ import { UINodeComponent } from '../components/UINode';
 import { Transform2D } from '../components/Transform2D';
 import { SpriteComponent } from '../components/Sprite';
 import { findUIAt } from '../ui/hitTest';
-import { getCachedRect } from '../input/viewport';
+import { getCachedRect } from '../utils/viewport';
 import type { DebugInspector } from './DebugInspector';
 
 export interface DebugCanvasOverlayOptions {

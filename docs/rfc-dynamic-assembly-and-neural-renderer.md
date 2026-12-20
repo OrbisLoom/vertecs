@@ -90,7 +90,7 @@ flowchart TB
 
 ### 3.1 `World` 层：系统运行时启停与原地热替换
 
-修改文件：[src/core/World.ts](file:///d:/OptimistiCAT/vertecs/src/core/World.ts)
+修改文件：[src/core/World.ts](../src/core/World.ts)
 
 #### 内部结构变更
 
@@ -149,7 +149,7 @@ export class World {
 
 ### 3.2 `Plugin` & `Game` 层：能力槽位（Slot）与事务热替换
 
-修改文件：[src/app/plugin.ts](file:///d:/OptimistiCAT/vertecs/src/app/plugin.ts)、[src/app/createGame.ts](file:///d:/OptimistiCAT/vertecs/src/app/createGame.ts)
+修改文件：[src/app/plugin.ts](../src/app/plugin.ts)、[src/app/createGame.ts](../src/app/createGame.ts)
 
 #### 插件能力槽位声明
 
@@ -231,7 +231,7 @@ export interface PluginStatusInfo {
 
 ### 3.3 `SceneHost` 层：渲染插件槽位热替换
 
-修改文件：[src/renderer/host/SceneHost.ts](file:///d:/OptimistiCAT/vertecs/src/renderer/host/SceneHost.ts)
+修改文件：[src/renderer/host/SceneHost.ts](../src/renderer/host/SceneHost.ts)
 
 #### `ScenePlugin` 扩展字段
 
@@ -662,7 +662,7 @@ class CustomDiTBridge extends NeuralRendererPlugin {
 | `@orbisloom/vertecs/neural` | `dist/neural.js` | `three`（peer） | `SemanticVisual`、`encodeEntityIdColor`、`GreyboxConditionPlugin`、`NeuralRendererPlugin`、3 种内置 Transport |
 
 ### 8.2 自动化守卫（`test/`）
-- **零污染守卫**：扩展 [test/optInKits.test.ts](file:///d:/OptimistiCAT/vertecs/test/optInKits.test.ts)，断言 `src/index.ts` 与 `src/core/entry.ts` 绝不导出 `GreyboxConditionPlugin`、`NeuralRendererPlugin`、`SemanticVisual` 或 `./neural`。
+- **零污染守卫**：扩展 [test/optInKits.test.ts](../test/optInKits.test.ts)，断言 `src/index.ts` 与 `src/core-entry.ts` 绝不导出 `GreyboxConditionPlugin`、`NeuralRendererPlugin`、`SemanticVisual` 或 `./neural`。
 - **事务安全守卫**：新增 `test/dynamicAssembly.test.ts`，覆盖：
   - `World.setSystemEnabled` / `replaceSystem` 保留状态与异常回滚；
   - `Game.swap` 按 `slot` 替换、`slot:` 依赖解析、`transferEntities`、`setup()` 失败自动恢复旧插件；

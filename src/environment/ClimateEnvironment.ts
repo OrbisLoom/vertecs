@@ -10,15 +10,22 @@
  * - 时间只从外面给（`setHours` / `advance`），自己不起时钟（doc 49 §5.4 世界日历）。
  */
 import { createResourceKey } from '../core/Resources';
-import { DEFAULT_CALENDAR } from '../time/CalendarDef';
-import type {
-    EnvironmentSample, SamplingEnvironment, Season, TimeOfDay, Weather,
+import {
+    DEFAULT_CALENDAR_METRICS,
+    type EnvironmentSample,
+    type SamplingEnvironment,
+    type Season,
+    type TimeOfDay,
+    type Weather,
 } from './WorldEnvironment';
 
 const SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
 
 /** 气候按的历法：和运行壳世界时钟同一份默认历法（doc 62 G6） */
-export const CLIMATE_CALENDAR = { hoursPerDay: DEFAULT_CALENDAR.hoursPerDay, daysPerSeason: DEFAULT_CALENDAR.daysPerSeason } as const;
+export const CLIMATE_CALENDAR = {
+    hoursPerDay: DEFAULT_CALENDAR_METRICS.hoursPerDay,
+    daysPerSeason: DEFAULT_CALENDAR_METRICS.daysPerSeason,
+} as const;
 
 /**
  * 同一个世界只有一种天气（doc 58 U8d）：宿主放一份共享气候 —— 气候基线 T / P + 调试天气。

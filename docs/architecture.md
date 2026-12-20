@@ -24,6 +24,9 @@
 | --- | --- | --- |
 | `@orbisloom/vertecs` | `three >= 0.170.0` | Full 3D ECS engine, `SceneHost`, `RenderBatchPool`, UI/TSX, audio, input, world |
 | `@orbisloom/vertecs/core` | **Zero** | Pure headless ECS kernel, `CommandBus` + `S`, `EventBus`, `SoATable`, `Transform3D`, `SaveRegistry` |
+| `@orbisloom/vertecs/actor` | **Zero** | Pure headless actor microkernel: `ActorAsset`, `ActorComponent`, `ActorTimeline`, `ACTOR_EVENTS`, `ACTOR_SLOTS`, `ActorRuntime` |
+| `@orbisloom/vertecs/actor/authoring` | **Zero** | Tree-shakeable AI-native authoring session: `ActorDocument`, `ActorAuthoringSession`, `lockedPaths`, `actor.batch`, `audit()`, `exportRuntime()` |
+| `@orbisloom/vertecs/audio/stylized` | **Zero** | Pure-acoustic Animal-Crossing-style voice synth, `AudioAnalyzer` (LUFS/F0/envelope), `StylizedVoicePlugin`, `ActionFoleyPlugin` |
 | `@orbisloom/vertecs/webgpu` | `three >= 0.180.0` | Optional dual WebGL2 / WebGPU `SceneHost` factory (`createSceneHostAsync`) |
 | `@orbisloom/vertecs/jsx-runtime` | **Zero** | Zero-dependency declarative EC & UI TSX runtime (`jsxImportSource: "@orbisloom/vertecs"`) |
 
@@ -31,8 +34,9 @@
 
 ```text
 vertecs/src/
-├── core/           # ECS kernel: World, Entity, Component, defineComponent, System, ResourceKey, FixedTimestep,
-│                   # CommandBus, Schema (S), EventBus (createEvents/event), defineSystem (DAG), SoATable, entry.ts
+├── core/           # Pure headless ECS kernel (only depends on utils/): World, Entity, Component, defineComponent,
+│                   # System, ResourceKey, FixedTimestep, CommandBus, Schema (S), EventBus, defineSystem (DAG), SoATable
+├── core-entry.ts   # Headless `@orbisloom/vertecs/core` barrel (zero Three.js / WebGL / DOM)
 ├── app/            # Progressive microkernel: createGame(), definePlugin(), PluginGroup, ExtensionPoint<F>
 ├── runtime/        # CPU/GPU thread bridge: SimRunner, RenderBridge, Inline/Transfer/SharedMemory FrameTransport, ParallelWaveRunner
 ├── jsx/            # Zero-dependency EC TSX runtime: <entity>, component()/components() (`c.*`), spawn/spawnAll, mountEntity
@@ -97,11 +101,38 @@ Each frame executes `SystemPhase` in three distinct clock segments:
 
 ---
 
-## 4. Verification & Release Gate
+## 4. Engine Capability Evolution Standard (Minimal Kernel → Pluggable Implementations → AI-Native Tooling)
+
+Every new reusable subsystem added to `@orbisloom/vertecs` (e.g., Actor/Character, Stylized Voice, VFX, Dialogue, AI Behavior) MUST follow this 6-rule pattern so engine capabilities stay decoupled, user-extensible, and AI-native without bloating the core:
+
+1. **Minimalist Headless Kernel First**:
+   - Extract the smallest possible abstraction into `@orbisloom/vertecs` (depending only on `core/` + `app/` — **zero** Three.js, DOM, WebAudio, AI-gateway, or game-domain coupling).
+   - Concrete implementations (specific rig motors, animation formats, audio synths, shaders, modeling formats) live in separate opt-in plugins built **on top of** that kernel so users can reuse, swap, or rewrite them freely.
+2. **Open Sectioned Documents (No Monolithic God-Schemas)**:
+   - Persistent/authoring specs follow the same pattern as `SaveRegistry`: `{ version, id, name, sections: Record<string, unknown>, sectionVersions?, lockedPaths? }`.
+   - Each plugin registers its own namespaced section (`key`, `version`, `S` schema, `defaultValue()`, `migrate()`, and `exportRuntime()`). Unrecognized sections MUST pass through untouched on load/save.
+3. **Cross-Subsystem Isolation via `EventBus` & Thin Ports**:
+   - Peer subsystems MUST NOT directly import each other's implementations (e.g., Motion never imports Audio; Voice never imports 3D Mesh/Mouth controls; Cast Studio never imports Forge Studio).
+   - Coordinate strictly through typed `EventBus` contracts (e.g., `cue`, `speech.frame`) and thin Port interfaces (e.g., `AssetProvider`, `AudioGeneratorPort`). Uninstalling any single plugin must leave all other subsystems running cleanly.
+4. **Capability `slot` for Replacement, `ExtensionPoint<F>` for Composition**:
+   - Use single-occupancy `Plugin.slot` (supporting `game.swap()` and `'slot:<name>'` requires) for swappable backends (`*.model`, `*.motion`, `*.voice`, `*.material`).
+   - Use composable `ExtensionPoint<F>` (auto-retracted on `unuse`) for additive behavior (`SECTIONS`, `HANDLERS`, `MODIFIERS`, `DRIVERS`, `QA_RULES`).
+5. **AI-Native by Construction (Dynamic Discovery)**:
+   - Every capability mutates state via `CommandBus` (`S` schema → auto JSON Schema), exposes structured `inspect()` summaries, and registers deterministic `QA_RULES`.
+   - External studios and MCP servers dynamically aggregate commands, inspectors, and QA rules from all installed plugins — when a user adds a custom plugin, AI agents immediately gain read/write/audit access to it with zero studio or MCP glue code.
+6. **Authoring vs. Runtime Manifest Purity**:
+   - Prompts, generation provenance, `lockedPaths`, and QA baselines remain in authoring documents; `exportRuntime()` strips them into minimal, deterministic, read-only Runtime Manifests consumed by games with zero studio or online-AI runtime dependencies.
+7. **Zero-Shim Clean-Break Refactors (Pre-1.0 Hygiene)**:
+   - Do **not** leave backwards-compatibility re-export shims or dead wrapper files behind during engine refactors. Migrate internal/monorepo callers directly, delete obsolete paths immediately, and record every breaking path/API change in `CHANGELOG.md` under `### Changed (Breaking — No Legacy Shims)`.
+
+---
+
+## 5. Verification & Release Gate
 
 Every change inside `vertecs/` must pass standalone verification without any downstream game repository present:
 
 ```bash
+npm run check:arch  # Internal dependency & cycle ratchet gate (scripts/check-arch.mjs)
 npm run typecheck   # Strict tsc --noEmit across src/** and test/**
 npm test            # Standalone Vitest suite
 npm run build       # ESM multi-entry dist/ bundle + full .d.ts declarations

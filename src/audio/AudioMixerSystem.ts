@@ -1,7 +1,7 @@
 import { System } from '../core/System';
 import { Transform2D } from '../components/Transform2D';
 import { AudioEmitterComponent } from '../components/AudioEmitterComponent';
-import type { AudioService } from '../audio/AudioService';
+import type { AudioService } from './AudioService';
 
 /**
  * Camera + viewport view passed in from the game so the mixer can compute

@@ -1,21 +1,28 @@
-import { System } from '../core/System';
-import { UINodeComponent } from '../components/UINode';
-import { UIStyleComponent } from '../components/UIStyle';
-import { UITextComponent } from '../components/UIText';
-import { UIImageComponent } from '../components/UIImage';
-import { TypewriterComponent } from '../components/TypewriterComponent';
-import { parseRichText, runsToTokens, type TextToken } from '../text/RichTextParser';
-import { layoutText, type LayoutOptions } from '../text/TextLayout';
-import type { Entity } from '../core/Entity';
-import type { Theme } from '../ui/Theme';
-import type { FontManager } from '../text/FontManager';
-import type { TextManager } from '../text/TextManager';
-import type { AssetLoader } from '../renderer/AssetLoader';
-import type { UITextStyle } from '../ui/StyleRegistry';
-import { measure } from '../ui/layout';
-import { hasAllocatedTextWidth, parentConstrainedTextWidth, shallowNode, textWrapWidth } from '../ui/layoutBridge';
+import { System } from '../../core/System';
+import { UINodeComponent } from '../../components/UINode';
+import { UIStyleComponent } from '../../components/UIStyle';
+import { UITextComponent } from '../../components/UIText';
+import { UIImageComponent } from '../../components/UIImage';
+import { TypewriterComponent } from '../../components/TypewriterComponent';
+import { parseRichText, runsToTokens, type TextToken } from '../../text/RichTextParser';
+import { layoutText, type LayoutOptions } from '../../text/TextLayout';
+import type { Entity } from '../../core/Entity';
+import type { Theme } from '../Theme';
+import type { FontManager } from '../../text/FontManager';
+import type { TextManager } from '../../text/TextManager';
+import type { AssetLoader } from '../../renderer/AssetLoader';
+import type { UITextStyle } from '../../components/UIStyleRegistry';
+import type { CrispFontMeta } from '../../renderer/three2d/TextTextureCache';
+import { measure } from '../layout';
+import { hasAllocatedTextWidth, parentConstrainedTextWidth, shallowNode, textWrapWidth } from '../layoutBridge';
 
-export type MeasureText = (tokens: readonly TextToken[], options: LayoutOptions) => { width: number; height: number } | null;
+export type { CrispFontMeta };
+
+export type MeasureText = (
+    tokens: readonly TextToken[],
+    options: LayoutOptions,
+    fontMeta?: CrispFontMeta,
+) => { width: number; height: number } | null;
 
 /**
  * Measure Pass（Pass 1） —— 后序 DFS 算 intrinsic 尺寸
@@ -71,7 +78,7 @@ export class UIMeasureSystem extends System {
             node._intrinsicWidth = typeof node.width === 'number' ? node.width : Math.ceil(w) + padH;
             node._intrinsicHeight = typeof node.height === 'number' ? node.height : Math.ceil(h) + padV;
         } else {
-            const m = measure(shallowNode(this.world, entity, node));
+            const m = measure(shallowNode(this.world, entity, node, this.theme));
             node._intrinsicWidth = m.w; node._intrinsicHeight = m.h;
         }
 
@@ -123,6 +130,11 @@ export class UIMeasureSystem extends System {
                 ? parseRichText(text, defaultStyle)
                 : [{ type: 'text' as const, text, style: defaultStyle }];
 
+        const fontMeta: CrispFontMeta = {
+            family: font.family,
+            weight: font.weight,
+            lineHeightRatio: font.lineHeightRatio,
+        };
         const measureAt = (maxWidth: number) => {
             const options: LayoutOptions = {
                 maxWidth,
@@ -133,7 +145,9 @@ export class UIMeasureSystem extends System {
                 maxLines: uiText.maxLines,
                 ellipsis: uiText.ellipsis,
             };
-            const rendered = entity.hasComponent(TypewriterComponent) ? null : this.measureRenderedText?.(tokens, options);
+            const rendered = entity.hasComponent(TypewriterComponent)
+                ? null
+                : this.measureRenderedText?.(tokens, options, fontMeta);
             if (rendered) return rendered;
             const layout = layoutText(tokens, this.fontManager, options);
             return { width: Math.max(0, ...layout.lines.map((line) => line.width)), height: layout.totalHeight };

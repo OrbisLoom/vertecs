@@ -4,7 +4,7 @@ import { UINodeComponent } from '@orbisloom/vertecs/components/UINode';
 import { UITextComponent } from '@orbisloom/vertecs/components/UIText';
 import { UIInteractComponent } from '@orbisloom/vertecs/components/UIInteract';
 import { UIStyleComponent } from '@orbisloom/vertecs/components/UIStyle';
-import { UIInputSystem } from '@orbisloom/vertecs/systems/UIInputSystem';
+import { UIInputSystem } from '@orbisloom/vertecs/ui/systems/UIInputSystem';
 import type { UIInputSource } from '@orbisloom/vertecs/input/UIInputSource';
 import type { UINodeDef } from '@orbisloom/vertecs/ui/UIDef';
 

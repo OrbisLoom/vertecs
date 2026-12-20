@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { nineSlicePieces, type SliceEdges } from '../../ui/nineSlice';
+import { nineSlicePieces, type SliceEdges } from './nineSlice';
 import { WHITE_TEXTURE, type Texture2D } from './Texture2D';
 
 /**

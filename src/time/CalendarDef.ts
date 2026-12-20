@@ -3,7 +3,7 @@
  *
  * See docs/game-design/31-time-system/design.md §3, §8.
  */
-import type { Season, TimeOfDay } from '../environment/WorldEnvironment';
+import { DEFAULT_CALENDAR_METRICS, type Season, type TimeOfDay } from '../environment/WorldEnvironment';
 import type { GameDate } from './TimeTypes';
 
 export interface CalendarDef {
@@ -31,10 +31,10 @@ export interface CalendarDef {
  */
 export const DEFAULT_CALENDAR: CalendarDef = {
     id: 'gregorian-lite',
-    minutesPerHour: 60,
-    hoursPerDay: 24,
+    minutesPerHour: DEFAULT_CALENDAR_METRICS.minutesPerHour,
+    hoursPerDay: DEFAULT_CALENDAR_METRICS.hoursPerDay,
     seasons: ['spring', 'summer', 'autumn', 'winter'],
-    daysPerSeason: 28,
+    daysPerSeason: DEFAULT_CALENDAR_METRICS.daysPerSeason,
     startYear: 1500,
     timeOfDayBands: [
         { fromHour: 0, timeOfDay: 'night' },

@@ -1,5 +1,5 @@
 import type { PointerSource, DragState, MouseButton } from './PointerSource';
-import { getCachedRect } from './viewport';
+import { getCachedRect } from '../utils/viewport';
 
 /**
  * DOM 输入源 —— 把 pointer + wheel + 键盘按键事件翻译成规范帧输入。

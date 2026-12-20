@@ -1,16 +1,16 @@
-import { System } from '../core/System';
-import { UINodeComponent } from '../components/UINode';
+import { System } from '../../core/System';
+import { UINodeComponent } from '../../components/UINode';
 import {
     UIInteractComponent,
     type UIEventHandler,
     type UIEventKind,
     type UIEventPayload,
-} from '../components/UIInteract';
-import type { Entity } from '../core/Entity';
-import type { EntityId } from '../core/types';
-import type { UIInputSource } from '../input/UIInputSource';
-import { findUIAt, findScrollAt } from '../ui/hitTest';
-import { invalidateLayout } from '../ui/invalidate';
+} from '../../components/UIInteract';
+import type { Entity } from '../../core/Entity';
+import type { EntityId } from '../../core/types';
+import type { UIInputSource } from '../../input/UIInputSource';
+import { findUIAt, findScrollAt } from '../hitTest';
+import { invalidateLayout } from '../../components/UINode';
 
 /** 按下后沿滚动轴移动超过这么多设计像素 = 拖动滚动（取消这次按下，松开不算点击） */
 const DRAG_SCROLL = 4;

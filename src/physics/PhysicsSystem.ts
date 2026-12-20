@@ -4,9 +4,9 @@ import { RigidBody2D, BodyType } from '../components/RigidBody2D';
 import { Collider2D } from '../components/Collider2D';
 import { Vec2 } from '../math/Vec2';
 import { AABB } from '../math/AABB';
-import { SpatialHash } from '../physics/SpatialHash';
-import { Collision } from '../physics/Collision';
-import { CollisionResolver, type CollisionEvent } from '../physics/CollisionResolver';
+import { SpatialHash } from './SpatialHash';
+import { Collision } from './Collision';
+import { CollisionResolver, type CollisionEvent } from './CollisionResolver';
 import type { EntityId } from '../core/types';
 
 interface ColliderEntry {

@@ -5,7 +5,7 @@ import { Transform2D } from '../src/components/Transform2D';
 import { UINodeComponent } from '../src/components/UINode';
 import { UIInteractComponent } from '../src/components/UIInteract';
 import { UITextComponent } from '../src/components/UIText';
-import { UIInputSystem } from '../src/systems/UIInputSystem';
+import { UIInputSystem } from '../src/ui/systems/UIInputSystem';
 import { collectUISemanticTree } from '../src/ui/semanticTree';
 import type { UIInputSource } from '../src/input/UIInputSource';
 

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { createSceneResourceKey, type SceneContext, type SceneFrameState, type ScenePlugin } from '../renderer/host/SceneHost';
-import { getCachedRect } from '../input/viewport';
+import { getCachedRect } from '../utils/viewport';
 import { RENDER_ORIGIN } from '../renderer/core/render-origin';
 
 export interface CameraOrbitState {

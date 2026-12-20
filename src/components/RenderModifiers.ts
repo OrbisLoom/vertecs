@@ -1,6 +1,6 @@
 import { Component } from '../core/Component';
-import type { RenderModifier } from '../effects/RenderModifier';
-import type { RenderState } from '../effects/RenderState';
+import type { RenderModifier } from '../modifiers/RenderModifier';
+import type { RenderState } from '../modifiers/RenderState';
 
 /**
  * 渲染修改器栈组件

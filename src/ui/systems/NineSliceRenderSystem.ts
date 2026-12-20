@@ -1,17 +1,17 @@
-import { renderLayerOf } from '../ui/clip';
-import { System } from '../core/System';
-import { Transform2D } from '../components/Transform2D';
-import { UINodeComponent } from '../components/UINode';
-import { UIStyleComponent } from '../components/UIStyle';
-import { UIPanelComponent } from '../components/UIPanel';
-import { UIButtonComponent } from '../components/UIButton';
-import type { Theme } from '../ui/Theme';
-import type { AssetLoader } from '../renderer/AssetLoader';
-import type { RenderLayerManager } from '../renderer/RenderLayer';
-import type { EntityId } from '../core/types';
-import type { UIPanelStyle, UIButtonStyle } from '../ui/StyleRegistry';
-import { ThreeNineSlice } from '../renderer/three2d/ThreeNineSlice';
-import { WHITE_TEXTURE } from '../renderer/three2d/Texture2D';
+import { renderLayerOf } from '../clip';
+import { System } from '../../core/System';
+import { Transform2D } from '../../components/Transform2D';
+import { UINodeComponent } from '../../components/UINode';
+import { UIStyleComponent } from '../../components/UIStyle';
+import { UIPanelComponent } from '../../components/UIPanel';
+import { UIButtonComponent } from '../../components/UIButton';
+import type { Theme } from '../Theme';
+import type { AssetLoader } from '../../renderer/AssetLoader';
+import type { RenderLayerManager } from '../../renderer/RenderLayer';
+import type { EntityId } from '../../core/types';
+import type { UIPanelStyle, UIButtonStyle } from '../../components/UIStyleRegistry';
+import { ThreeNineSlice } from '../../renderer/three2d/ThreeNineSlice';
+import { WHITE_TEXTURE } from '../../renderer/three2d/Texture2D';
 
 interface Slot {
     plane: ThreeNineSlice;
@@ -23,6 +23,8 @@ interface Slot {
     skinInitialized: boolean;
     x: number;
     y: number;
+    rot: number;
+    scale: number;
     w: number;
     h: number;
     tint: number;
@@ -109,7 +111,7 @@ export class NineSliceRenderSystem extends System {
             layer.container.addChild(plane);
             slot = {
                 plane, layerId: targetLayerId, textureKey: '', textureId: -1, skinInitialized: false,
-                x: NaN, y: NaN, w: NaN, h: NaN, tint: -1, alpha: NaN, visible: false, zIndex: NaN,
+                x: NaN, y: NaN, rot: NaN, scale: NaN, w: NaN, h: NaN, tint: -1, alpha: NaN, visible: false, zIndex: NaN,
             };
             this.slots.set(entityId, slot);
             dirty = true;
@@ -134,17 +136,21 @@ export class NineSliceRenderSystem extends System {
             dirty = true;
         }
 
-        const x = transform.position.x;
-        const y = transform.position.y;
+        const x = transform.worldPosition.x;
+        const y = transform.worldPosition.y;
+        const rot = transform.worldRotation;
+        const scale = transform.worldScale.x;
         const w = node.computedWidth;
         const h = node.computedHeight;
         const tint = box.tint ? this.theme.color(box.tint) : 0xffffff;
-        const alpha = node.alpha;
+        const alpha = node._visualAlpha;
         const visible = node.visible && node._effectiveVisible;
         const zIndex = node.zIndex;
 
         if (slot.x !== x) { slot.x = x; slot.plane.x = x; dirty = true; }
         if (slot.y !== y) { slot.y = y; slot.plane.y = y; dirty = true; }
+        if (slot.rot !== rot) { slot.rot = rot; slot.plane.rotation.z = rot; dirty = true; }
+        if (slot.scale !== scale) { slot.scale = scale; slot.plane.scale.set(scale, scale, 1); dirty = true; }
         if (slot.w !== w || slot.h !== h || dirty) {
             slot.w = w; slot.h = h;
             slot.plane.setSize(w, h);

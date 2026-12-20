@@ -24,7 +24,5 @@ export type {
     InferComponentProps,
     Transform2DProps,
 } from './component';
-export { Fragment, jsx, jsxs, jsxDEV } from './jsx-runtime';
-export type { JSX } from './jsx-runtime';
 export { spawn, spawnAll, mountEntity } from './spawn';
 export type { SpawnOptions, MountedEntity } from './spawn';

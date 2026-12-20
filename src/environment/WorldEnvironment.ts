@@ -16,6 +16,13 @@ export type Weather = 'clear' | 'cloudy' | 'fog' | 'rain' | 'storm';
 /** Canonical cycle order; season rollover walks this array. */
 export const SEASON_ORDER: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
 
+/** Shared default calendar dimensions used by both `environment` and `time` without circular imports. */
+export const DEFAULT_CALENDAR_METRICS = {
+    minutesPerHour: 60,
+    hoursPerDay: 24,
+    daysPerSeason: 28,
+} as const;
+
 /**
  * Everything a simulation step needs to know about one moment in time.
  *

@@ -1,5 +1,5 @@
-import { PersistentModifier } from '../RenderModifier';
-import type { RenderState } from '../RenderState';
+import { PersistentModifier } from './RenderModifier';
+import type { RenderState } from './RenderState';
 
 /** 上下浮动：sin 波形 position 偏移（NPC 提示、宝箱呼吸） */
 export class FloatModifier extends PersistentModifier {

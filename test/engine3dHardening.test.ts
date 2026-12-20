@@ -27,7 +27,7 @@ import {
     AudioService,
     MockAudioBackend,
 } from '../src/index';
-import * as CoreEntry from '../src/core/entry';
+import * as CoreEntry from '../src/core-entry';
 
 function mockRenderer() {
     const calls: string[] = [];
@@ -67,8 +67,8 @@ function mockRenderer() {
 }
 
 describe('Vertecs 1.0 — 3D Engine Hardening', () => {
-    it('keeps vertecs/core (src/core/entry.ts) 100% free of Three.js transitive imports', () => {
-        const entryFile = path.resolve(__dirname, '../src/core/entry.ts');
+    it('keeps vertecs/core (src/core-entry.ts) 100% free of Three.js transitive imports', () => {
+        const entryFile = path.resolve(__dirname, '../src/core-entry.ts');
         const visited = new Set<string>();
         const threeHits: string[] = [];
         const SPEC_RE = /(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]/g;

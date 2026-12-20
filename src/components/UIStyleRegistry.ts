@@ -22,6 +22,10 @@ export interface UITextStyle {
     font: string;
     /** tokens.colors 的 key */
     color: string;
+    /** 可选圆润外描边颜色 token（tokens.colors 的 key） */
+    strokeColor?: string;
+    /** 可选外描边半径（逻辑像素，例如 1.6–2.4） */
+    strokeWidth?: number;
     /** 字符级特效（可选） */
     effects?: TextEffectDef[];
 }
@@ -38,6 +42,10 @@ export interface UIButtonStyle {
     text: string;
     /** tokens.spacing 的 key */
     padding?: string;
+    /** 按下状态时按钮内部文字与子图标物理下沉的像素偏移（默认 0，推荐 1.5–2.5） */
+    pressedOffsetY?: number;
+    /** 悬停状态时按钮平滑微抬升的视觉缩放倍率（默认 1.0，推荐 1.025–1.045） */
+    hoverScale?: number;
 }
 
 /** 面板样式 */

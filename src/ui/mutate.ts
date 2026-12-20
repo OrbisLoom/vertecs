@@ -9,7 +9,7 @@ import { UINodeComponent, type UISize, type UIEdges } from '../components/UINode
 import { UIAnchorComponent } from '../components/UIAnchor';
 import { UIButtonComponent } from '../components/UIButton';
 import { UITextComponent } from '../components/UIText';
-import { invalidateLayout, invalidateMeasure } from './invalidate';
+import { invalidateLayout, invalidateMeasure } from '../components/UINode';
 import type { UIManager } from './UIManager';
 import type { UINodeDef } from './UIDef';
 

@@ -1,10 +1,10 @@
-import { System } from '../core/System';
-import { UIStyleComponent } from '../components/UIStyle';
-import type { Theme } from '../ui/Theme';
-import { STYLE_IMPACT } from '../ui/styleImpact';
-import { invalidateMeasure, invalidateLayout } from '../ui/invalidate';
-import { UINodeComponent } from '../components/UINode';
-import { UIButtonComponent } from '../components/UIButton';
+import { System } from '../../core/System';
+import { UIStyleComponent } from '../../components/UIStyle';
+import type { Theme } from '../Theme';
+import { STYLE_IMPACT } from '../styleImpact';
+import { invalidateMeasure, invalidateLayout } from '../../components/UINode';
+import { UINodeComponent } from '../../components/UINode';
+import { UIButtonComponent } from '../../components/UIButton';
 
 /**
  * UIStyleReconcileSystem —— 合并 + diff + 失效传播
@@ -27,11 +27,16 @@ export class UIStyleReconcileSystem extends System {
         this.theme = theme;
     }
 
-    /** 整体换肤时 UIManager 调这个 */
+    /** 整体换肤时 UIManager 调这个：清空 _lastResolved 并触发全树重测与重排，确保同名 token 下的字号/content/slots 变更立即生效 */
     setTheme(theme: Theme): void {
         this.theme = theme;
         for (const style of this.world.query(UIStyleComponent)) {
+            style._lastResolved = null;
             style.markInputDirty();
+        }
+        for (const node of this.world.query(UINodeComponent)) {
+            node._measureDirty = true;
+            node._layoutDirty = true;
         }
     }
 

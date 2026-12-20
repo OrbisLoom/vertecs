@@ -2,8 +2,12 @@ import { SystemPhase } from '../core/types';
 import type { World } from '../core/World';
 import { FixedTimestep, type FixedTimestepResult } from '../core/FixedTimestep';
 import type { CommandBus, GameCommand, CommandResult } from '../core/CommandBus';
-import type { RenderPipeline, RenderFrameStats } from '../renderer/stage/RenderPipeline';
 import type { FrameSnapshot, FrameTransport } from './transport';
+
+/** Minimal structural render-pipeline port (decouples headless `runtime/` from `renderer/`). */
+export interface RenderPipelineLike<TStats = unknown> {
+    renderFrame(dt: number, nowMs?: number): TStats;
+}
 
 export interface SnapshotBufferSource {
     readonly count: number;
@@ -109,9 +113,9 @@ export class SimRunner {
     }
 }
 
-export interface RenderBridgeOptions {
+export interface RenderBridgeOptions<TStats = unknown> {
     transport: FrameTransport;
-    pipeline: RenderPipeline;
+    pipeline: RenderPipelineLike<TStats>;
     /** Callback invoked at most once per frame when a new `FrameSnapshot` arrives, BEFORE `pipeline.renderFrame()` */
     onSnapshot?: (snapshot: FrameSnapshot) => void;
     /** Optional render-realm world (runs PRE_RENDER..CLEANUP once per frame) */
@@ -126,14 +130,14 @@ export interface RenderBridgeOptions {
  * - Runs `onSnapshot` + render-realm systems (`PRE_RENDER..CLEANUP`) ONCE
  * - Submits `RenderPipeline.renderFrame()` ONCE per frame
  */
-export class RenderBridge {
+export class RenderBridge<TStats = unknown> {
     private readonly transport: FrameTransport;
-    private readonly pipeline: RenderPipeline;
+    private readonly pipeline: RenderPipelineLike<TStats>;
     private readonly onSnapshot?: (snapshot: FrameSnapshot) => void;
     private readonly renderWorld?: World;
     private _appliedSnapshots = 0;
 
-    constructor(options: RenderBridgeOptions) {
+    constructor(options: RenderBridgeOptions<TStats>) {
         this.transport = options.transport;
         this.pipeline = options.pipeline;
         this.onSnapshot = options.onSnapshot;
@@ -144,7 +148,7 @@ export class RenderBridge {
         return this._appliedSnapshots;
     }
 
-    renderFrame(dt: number, nowMs = performance.now()): { snapshot: FrameSnapshot | null; stats: RenderFrameStats } {
+    renderFrame(dt: number, nowMs = performance.now()): { snapshot: FrameSnapshot | null; stats: TStats } {
         const snapshot = this.transport.poll();
         if (snapshot) {
             this._appliedSnapshots++;

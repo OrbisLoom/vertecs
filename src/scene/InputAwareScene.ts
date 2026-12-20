@@ -1,6 +1,6 @@
-import { Scene } from '../scene/Scene';
-import type { ActionMap } from './Action';
-import type { InputManager } from './InputManager';
+import { Scene } from './Scene';
+import type { ActionMap } from '../input/Action';
+import type { InputManager } from '../input/InputManager';
 
 /**
  * Scene base class that wires `ActionMap` lifecycles into the Scene state

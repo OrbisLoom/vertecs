@@ -1,4 +1,4 @@
-import type { RenderState } from '../effects/RenderState';
+import type { RenderState } from '../modifiers/RenderState';
 
 // ── 特效定义（数据，存在 TextStyle.effects 中）──
 

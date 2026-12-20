@@ -3,7 +3,7 @@ import { createResourceKey } from '../core/Resources';
 import type { World } from '../core/World';
 import { COMMAND_BUS, COMMAND_EVENT, sourceKind, type CommandEvent, type CommandResult } from '../core/CommandBus';
 import { WORLD_CLOCK } from '../time/WorldClock';
-import { SAVE, type SaveRegistry } from '../runtime3d/save';
+import { SAVE, type SaveRegistry } from '../save/SaveRegistry';
 
 /** Default retention window in in-game days. */
 export const CMDLOG_KEEP_DAYS = 7;

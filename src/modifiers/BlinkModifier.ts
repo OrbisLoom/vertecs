@@ -1,5 +1,5 @@
-import { TimedModifier } from '../RenderModifier';
-import type { RenderState } from '../RenderState';
+import { TimedModifier } from './RenderModifier';
+import type { RenderState } from './RenderState';
 
 /** 闪烁：alpha 快速开关（无敌时间） */
 export class BlinkModifier extends TimedModifier {

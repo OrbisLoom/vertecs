@@ -1,6 +1,6 @@
-import { System } from '../core/System';
-import { UITextComponent } from '../components/UIText';
-import { invalidateMeasure } from '../ui/invalidate';
+import { System } from '../../core/System';
+import { UITextComponent } from '../../components/UIText';
+import { invalidateMeasure } from '../../components/UINode';
 
 /**
  * UIContentReconcileSystem —— 内容脏标 → 测量失效

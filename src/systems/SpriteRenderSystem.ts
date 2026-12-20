@@ -2,7 +2,7 @@ import { System } from '../core/System';
 import { Transform2D } from '../components/Transform2D';
 import { SpriteComponent } from '../components/Sprite';
 import { RenderModifiersComponent } from '../components/RenderModifiers';
-import { createDefaultRenderState, resetRenderState, blendTint, type RenderState } from '../effects/RenderState';
+import { createDefaultRenderState, resetRenderState, blendTint, type RenderState } from '../modifiers/RenderState';
 import type { AssetLoader } from '../renderer/AssetLoader';
 import type { RenderLayerManager } from '../renderer/RenderLayer';
 import type { EntityId } from '../core/types';

@@ -1,5 +1,5 @@
-import { PersistentModifier } from '../RenderModifier';
-import type { RenderState } from '../RenderState';
+import { PersistentModifier } from './RenderModifier';
+import type { RenderState } from './RenderState';
 
 /** 脉冲缩放：scale 周期性变化（宝箱呼吸感） */
 export class PulseScaleModifier extends PersistentModifier {

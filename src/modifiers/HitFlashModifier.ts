@@ -1,5 +1,5 @@
-import { TimedModifier } from '../RenderModifier';
-import type { RenderState } from '../RenderState';
+import { TimedModifier } from './RenderModifier';
+import type { RenderState } from './RenderState';
 
 /** 受击闪白：tint 短暂覆盖为白色，三角波强度 */
 export class HitFlashModifier extends TimedModifier {

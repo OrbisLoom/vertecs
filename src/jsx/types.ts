@@ -1,7 +1,14 @@
 import type { Component } from '../core/Component';
 import type { Entity } from '../core/Entity';
 import type { ComponentClass } from '../core/types';
-import type { UINodeDef } from '../ui/UIDef';
+
+/**
+ * Open structural contract for non-EC JSX nodes (e.g., UI `UINodeDef`) so `jsx/`
+ * stays 100% decoupled from `ui/` while supporting unified TSX trees.
+ */
+export interface CustomBlueprintNode {
+    readonly type: string;
+}
 
 /** Brand symbol attached to ComponentTag functions created by component() / components() */
 export const COMPONENT_TAG = Symbol.for('vertecs.jsx.componentTag');
@@ -46,8 +53,8 @@ export type BlueprintChild =
     | null
     | undefined;
 
-/** Any valid node returned by a TSX expression in Vertecs (EC blueprints or UI node trees) */
-export type BlueprintNode = EntityBlueprint | ComponentBlueprint | UINodeDef | readonly BlueprintChild[];
+/** Any valid node returned by a TSX expression in Vertecs (EC blueprints or custom/UI node trees) */
+export type BlueprintNode = EntityBlueprint | ComponentBlueprint | CustomBlueprintNode | readonly BlueprintChild[];
 
 /** Props accepted by the intrinsic `<entity>` tag */
 export interface EntityProps {

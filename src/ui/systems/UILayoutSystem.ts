@@ -1,15 +1,17 @@
-import { System } from '../core/System';
-import type { Entity } from '../core/Entity';
-import { Transform2D } from '../components/Transform2D';
-import { UINodeComponent } from '../components/UINode';
-import { UILayoutComponent } from '../components/UILayout';
-import { layoutTree, type ScrollExtent, type LayoutNode } from '../ui/layout';
-import { hasAllocatedTextWidth, treeOf } from '../ui/layoutBridge';
-import { UITextComponent } from '../components/UIText';
+import { System } from '../../core/System';
+import type { Entity } from '../../core/Entity';
+import { Transform2D } from '../../components/Transform2D';
+import { UINodeComponent } from '../../components/UINode';
+import { UILayoutComponent } from '../../components/UILayout';
+import { layoutTree, type ScrollExtent, type LayoutNode } from '../layout';
+import { hasAllocatedTextWidth, treeOf } from '../layoutBridge';
+import { UITextComponent } from '../../components/UIText';
+import type { Theme } from '../Theme';
 
 export interface UILayoutSystemOptions {
     screenWidth: number;
     screenHeight: number;
+    theme?: Theme;
     /** 换行文字拿到父分配宽度后用于同帧二次测量（避免首帧高度错、下一帧跳动） */
     remeasure?: () => void;
 }
@@ -26,13 +28,22 @@ export interface UILayoutSystemOptions {
 export class UILayoutSystem extends System {
     screenWidth: number;
     screenHeight: number;
+    private theme?: Theme;
     private readonly remeasure?: () => void;
 
     constructor(options: UILayoutSystemOptions) {
         super();
         this.screenWidth = options.screenWidth;
         this.screenHeight = options.screenHeight;
+        this.theme = options.theme;
         this.remeasure = options.remeasure;
+    }
+
+    setTheme(theme: Theme): void {
+        this.theme = theme;
+        for (const n of this.world.query(UINodeComponent)) {
+            if (n.parentId === null) n._layoutDirty = true;
+        }
     }
 
     setScreenSize(w: number, h: number): void {
@@ -78,7 +89,7 @@ export class UILayoutSystem extends System {
     }
 
     private layout(root: Entity): { needRemeasure: boolean; needReflow: boolean } {
-        const { node, map } = treeOf(this.world, root);
+        const { node, map } = treeOf(this.world, root, this.theme);
         const extents = new Map<LayoutNode, ScrollExtent>();
         const boxes = layoutTree(node, { w: this.screenWidth, h: this.screenHeight }, extents);
         type Clip = { x: number; y: number; w: number; h: number } | null;
